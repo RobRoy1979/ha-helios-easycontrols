@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local configuration and secrets (device address, web password, Home Assistant logins)
+.env
+
+# Development Home Assistant instance
+config/
+
+# Manufacturer documents: copyrighted
+docs/reference/*.pdf
+
+# Local helpers and tool state
+.devtools/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
