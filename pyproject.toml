@@ -93,6 +93,9 @@ warn_unreachable = true
 testpaths = ["lib/pyeasycontrols/tests"]
 asyncio_mode = "auto"
 addopts = "-ra"
+# Per-test hard limit: a hung socket or a stuck test server fails the run
+# instead of hanging the whole suite. The slowest test needs ~1.5 s.
+timeout = 30
 
 [tool.coverage.run]
 branch = true

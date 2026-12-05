@@ -36,6 +36,9 @@ NEVER_WRITE = {
 # Variables the reference table marks writable (RW) and that are not on the
 # never-write list.
 EXPECTED_WRITABLE = {
+    "v00004",
+    "v00005",
+    "v00006",
     "v00020",
     "v00024",
     "v00033",

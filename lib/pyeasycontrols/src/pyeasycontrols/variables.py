@@ -88,15 +88,19 @@ _IDENTITY: Final[tuple[Variable, ...]] = (
         "v00004",
         9,
         ValueType.DATE,
+        writable=True,
         description="Date; read per the v00052 format, write only as dd.mm.yy",
     ),
-    Variable("v00005", 9, ValueType.TIME, description="Time of the controller (hh:mm:ss)"),
+    Variable(
+        "v00005", 9, ValueType.TIME, writable=True, description="Time of the controller (hh:mm:ss)"
+    ),
     Variable(
         "v00006",
         5,
         ValueType.BOOL,
         minimum=0,
         maximum=1,
+        writable=True,
         description="Daylight saving time (0 winter, 1 summer)",
     ),
     Variable(
