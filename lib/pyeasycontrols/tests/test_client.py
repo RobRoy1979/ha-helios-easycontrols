@@ -1,10 +1,9 @@
-"""Tests for the high-level client against the minimal test server."""
+"""Tests for the high-level client against the simulated fan."""
 
 from datetime import date, datetime
 
 import pytest
 
-from modbus_sim import ModbusTestServer
 from pyeasycontrols import EasyControlsClient, OperatingMode
 from pyeasycontrols.client import READ_MAX_ATTEMPTS
 from pyeasycontrols.exceptions import (
@@ -15,6 +14,7 @@ from pyeasycontrols.exceptions import (
     UnsupportedVariableError,
     ValueOutOfRangeError,
 )
+from pyeasycontrols.testing import FakeEasyControls
 
 # Values recorded from the reference device shape, made-up identifiers only.
 DEVICE_VALUES = {
@@ -37,16 +37,14 @@ DEVICE_VALUES = {
 
 
 @pytest.fixture
-async def server():
-    srv = ModbusTestServer(DEVICE_VALUES, unsupported={"v00146"})
-    await srv.start()
-    yield srv
-    await srv.stop()
+async def fan():
+    async with FakeEasyControls(DEVICE_VALUES, unsupported={"v00146"}) as f:
+        yield f
 
 
 @pytest.fixture
-async def client(server):
-    async with EasyControlsClient(server.host, server.port) as c:
+async def client(fan):
+    async with EasyControlsClient(fan.host, fan.port) as c:
         yield c
 
 
@@ -74,21 +72,23 @@ async def test_read_variable_without_count(client):
         await client.read("v00012")
 
 
-async def test_read_retries_on_wrong_name(client, server):
-    server.wrong_name_once = True
+async def test_read_retries_on_race(fan, client):
+    # The shared request register was changed by another client: the first
+    # answer carries a different variable's name, the retry succeeds.
+    fan.race_next = True
     assert await client.read("v00104") == "0.2"
-    assert server.read_commands == ["v00104", "v00104"]
+    assert fan.read_commands == ["v00104", "v00104"]
 
 
-async def test_read_retries_exhausted(client, server):
-    server.wrong_name_always = True
+async def test_read_retries_exhausted(client, fan):
+    fan.race_always = True
     with pytest.raises(EasyControlsProtocolError, match="did not confirm"):
         await client.read("v00104")
-    assert len(server.read_commands) == READ_MAX_ATTEMPTS
+    assert len(fan.read_commands) == READ_MAX_ATTEMPTS
 
 
-async def test_read_many_mixes_results(client, server):
-    server.values["v00111"] = "45"
+async def test_read_many_mixes_results(client, fan):
+    fan.values["v00111"] = "45"
     result = await client.read_many(["v00104", "v00108", "v00146", "v00111", "v99999"])
     assert result == {
         "v00104": "0.2",
@@ -99,59 +99,59 @@ async def test_read_many_mixes_results(client, server):
     }
 
 
-async def test_read_many_propagates_connection_errors(server):
-    await server.stop()
-    async with EasyControlsClient(server.host, server.port, timeout=1.0) as client:
+async def test_read_many_propagates_connection_errors(fan):
+    await fan.stop()
+    async with EasyControlsClient(fan.host, fan.port, timeout=1.0) as client:
         with pytest.raises(EasyControlsConnectionError):
             await client.read_many(["v00104"])
 
 
-async def test_client_timeout_propagates(server):
-    server.delay_next_response = 1.0
-    async with EasyControlsClient(server.host, server.port, timeout=0.2) as client:
+async def test_client_timeout_propagates(fan):
+    fan.delay_next_response = 1.0
+    async with EasyControlsClient(fan.host, fan.port, timeout=0.2) as client:
         with pytest.raises(EasyControlsTimeoutError):
             await client.read("v00104")
 
 
-async def test_write_with_verify(client, server):
+async def test_write_with_verify(client, fan):
     await client.write("v00102", 4)
-    assert server.values["v00102"] == "4"
+    assert fan.values["v00102"] == "4"
     # The write is followed by a read-back of the same variable.
-    assert server.read_commands[-1] == "v00102"
+    assert fan.read_commands[-1] == "v00102"
 
 
-async def test_write_bool_formats_as_digit(client, server):
+async def test_write_bool_formats_as_digit(client, fan):
     await client.write("v00094", True)
-    assert server.values["v00094"] == "1"
+    assert fan.values["v00094"] == "1"
 
 
-async def test_write_whole_float_keeps_one_decimal(client, server):
+async def test_write_whole_float_keeps_one_decimal(client, fan):
     await client.write("v00043", 17.0)
-    assert server.values["v00043"] == "17.0"
+    assert fan.values["v00043"] == "17.0"
 
 
-async def test_write_without_verify_skips_readback(client, server):
+async def test_write_without_verify_skips_readback(client, fan):
     await client.write("v00102", 4, verify=False)
-    assert server.read_commands == []
+    assert fan.read_commands == []
 
 
-async def test_write_verify_mismatch_raises(client, server):
-    server.echo_writes = False  # the fan ignores the write
+async def test_write_verify_mismatch_raises(client, fan):
+    fan.accept_writes = False  # the fan ignores the write
     with pytest.raises(EasyControlsProtocolError, match="did not confirm the write"):
         await client.write("v00102", 4)
-    assert server.values["v00102"] == "3"
+    assert fan.values["v00102"] == "3"
 
 
-async def test_write_read_only_variable(client, server):
+async def test_write_read_only_variable(client, fan):
     with pytest.raises(ReadOnlyVariableError):
         await client.write("v00303", "whatever")
-    assert server.commands == []
+    assert fan.commands == []
 
 
-async def test_write_out_of_range(client, server):
+async def test_write_out_of_range(client, fan):
     with pytest.raises(ValueOutOfRangeError):
         await client.write("v00102", 7)
-    assert server.commands == []
+    assert fan.commands == []
 
 
 async def test_get_device_info(client):
@@ -164,72 +164,67 @@ async def test_get_device_info(client):
 
 
 async def test_get_device_info_without_model():
-    srv = ModbusTestServer({})
-    await srv.start()
-    try:
-        async with EasyControlsClient(srv.host, srv.port) as c:
-            with pytest.raises(EasyControlsProtocolError, match="did not report its model"):
-                await c.get_device_info()
-    finally:
-        await srv.stop()
+    async with FakeEasyControls({}) as srv, EasyControlsClient(srv.host, srv.port) as c:
+        with pytest.raises(EasyControlsProtocolError, match="did not report its model"):
+            await c.get_device_info()
 
 
-async def test_set_operating_mode(client, server):
+async def test_set_operating_mode(client, fan):
     await client.set_operating_mode(OperatingMode.MANUAL)
-    assert server.write_commands == ["v00101=1"]
+    assert fan.write_commands == ["v00101=1"]
 
 
-async def test_set_fan_stage_switches_to_manual(client, server):
+async def test_set_fan_stage_switches_to_manual(client, fan):
     await client.set_fan_stage(2)
-    assert server.write_commands == ["v00101=1", "v00102=2"]
+    assert fan.write_commands == ["v00101=1", "v00102=2"]
 
 
-async def test_set_fan_stage_keeps_manual_mode(client, server):
-    server.values["v00101"] = "1"
+async def test_set_fan_stage_keeps_manual_mode(client, fan):
+    fan.values["v00101"] = "1"
     await client.set_fan_stage(2)
-    assert server.write_commands == ["v00102=2"]
+    assert fan.write_commands == ["v00102=2"]
 
 
-async def test_set_fan_stage_rejects_unknown_mode(client, server):
-    server.values["v00101"] = "x"
+async def test_set_fan_stage_rejects_unknown_mode(client, fan):
+    fan.values["v00101"] = "x"
     with pytest.raises(EasyControlsProtocolError, match="unknown operating mode"):
         await client.set_fan_stage(2)
 
 
-async def test_set_fan_stage_missing_mode_switches_to_manual(client, server):
-    server.values["v00101"] = "-"
+async def test_set_fan_stage_missing_mode_switches_to_manual(client, fan):
+    fan.values["v00101"] = "-"
     await client.set_fan_stage(2)
-    assert server.write_commands == ["v00101=1", "v00102=2"]
+    assert fan.write_commands == ["v00101=1", "v00102=2"]
 
 
-async def test_set_fan_stage_out_of_range(client, server):
+async def test_set_fan_stage_out_of_range(client, fan):
     with pytest.raises(ValueOutOfRangeError):
         await client.set_fan_stage(9)
-    assert server.commands == []
+    assert fan.commands == []
 
 
-async def test_start_party_with_settings(client, server):
+async def test_start_party_with_settings(client, fan):
     await client.start_party(minutes=90, stage=4)
-    assert server.write_commands == ["v00091=90", "v00092=4", "v00094=1"]
+    assert fan.write_commands == ["v00091=90", "v00092=4", "v00094=1"]
 
 
-async def test_start_party_bare(client, server):
+async def test_start_party_bare(client, fan):
     await client.start_party()
-    assert server.write_commands == ["v00094=1"]
+    assert fan.write_commands == ["v00094=1"]
 
 
-async def test_stop_party(client, server):
+async def test_stop_party(client, fan):
     await client.stop_party()
-    assert server.write_commands == ["v00094=0"]
+    assert fan.write_commands == ["v00094=0"]
 
 
-async def test_start_stop_quiet(client, server):
+async def test_start_stop_quiet(client, fan):
     await client.start_quiet(minutes=60, stage=3)
     await client.stop_quiet()
-    assert server.write_commands == ["v00096=60", "v00097=3", "v00099=1", "v00099=0"]
+    assert fan.write_commands == ["v00096=60", "v00097=3", "v00099=1", "v00099=0"]
 
 
-async def test_set_holiday_writes_parameters_first(client, server):
+async def test_set_holiday_writes_parameters_first(client, fan):
     await client.set_holiday(
         mode=1,
         start=date(2026, 6, 1),
@@ -238,7 +233,7 @@ async def test_set_holiday_writes_parameters_first(client, server):
         interval_hours=3,
         on_minutes=45,
     )
-    assert server.write_commands == [
+    assert fan.write_commands == [
         "v00603=01.06.26",
         "v00604=13.06.26",
         "v00602=2",
@@ -248,17 +243,17 @@ async def test_set_holiday_writes_parameters_first(client, server):
     ]
 
 
-async def test_clear_error(client, server):
+async def test_clear_error(client, fan):
     await client.clear_error()
-    assert server.write_commands == ["v02015=1"]
+    assert fan.write_commands == ["v02015=1"]
 
 
-async def test_sync_clock(client, server):
+async def test_sync_clock(client, fan):
     # The controller clock is naive local time, so the tzinfo is irrelevant.
     await client.sync_clock(datetime(2026, 12, 5, 15, 49, 58))  # noqa: DTZ001
-    assert server.write_commands == ["v00004=05.12.26", "v00005=15:49:58"]
+    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58"]
 
 
-async def test_client_host_port(client, server):
-    assert client.host == server.host
-    assert client.port == server.port
+async def test_client_host_port(client, fan):
+    assert client.host == fan.host
+    assert client.port == fan.port
