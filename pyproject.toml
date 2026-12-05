@@ -1,0 +1,111 @@
+# Root configuration for the Helios easyControls Home Assistant integration and
+# the bundled pyeasycontrols library. All quality gates (ruff, mypy, pytest with
+# coverage) run from the repository root via the Makefile.
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = [
+    "custom_components",
+    "lib/pyeasycontrols/src",
+    "lib/pyeasycontrols/tests",
+    "tests",
+]
+
+[tool.ruff.lint]
+select = [
+    "A",
+    "ANN",
+    "ARG",
+    "B",
+    "BLE",
+    "C4",
+    "COM",
+    "D",
+    "DTZ",
+    "EM",
+    "F",
+    "FA",
+    "I",
+    "ICN",
+    "INP",
+    "ISC",
+    "LOG",
+    "N",
+    "PERF",
+    "PGH",
+    "PIE",
+    "PL",
+    "PT",
+    "PTH",
+    "PYI",
+    "Q",
+    "RET",
+    "RSE",
+    "RUF",
+    "S",
+    "SIM",
+    "SLF",
+    "T10",
+    "T20",
+    "TCH",
+    "TID",
+    "TRY",
+    "UP",
+    "W",
+    "YTT",
+]
+ignore = [
+    # Conflicts with the ruff formatter.
+    "COM812",
+    "ISC001",
+    # Docstring style: keep the concise one-line style, do not enforce blank
+    # lines / multi-line summaries that conflict between D203/D211/D212/D213.
+    "D203",
+    "D213",
+    # `Any` is allowed in typed boundaries (e.g. JSON fixtures, HA service data).
+    "ANN401",
+]
+
+[tool.ruff.lint.isort]
+# Keep import sorting compatible with format.skip-magic-trailing-comma.
+split-on-trailing-comma = false
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: asserts are the point, magic values are fine, fixtures are shared.
+"lib/pyeasycontrols/tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001"]
+"tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001"]
+# Tests and fixtures use made-up identifiers only; no secrets handling needed.
+
+[tool.ruff.format]
+docstring-code-format = true
+# Keep constructor-style calls compact: a trailing comma does not force one
+# argument per line.
+skip-magic-trailing-comma = true
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["lib/pyeasycontrols/src"]
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["lib/pyeasycontrols/tests"]
+asyncio_mode = "auto"
+addopts = "-ra"
+
+[tool.coverage.run]
+branch = true
+source = ["lib/pyeasycontrols/src"]
+
+[tool.coverage.report]
+precision = 1
+show_missing = true
+# Ratchet: raise towards 90 (all) / 95 (library, config flow) in later phases.
+fail_under = 95
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@overload",
+]
