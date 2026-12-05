@@ -24,7 +24,9 @@ from pyeasycontrols.protocol import (
     format_time,
     format_write_value,
     normalize_mac_address,
+    parse_date,
     strip_nulls,
+    times_match,
 )
 
 
@@ -173,3 +175,40 @@ def test_normalize_mac_address_invalid():
 def test_format_date_and_time():
     assert format_date(date(2026, 12, 4)) == "04.12.26"
     assert format_time(time(15, 49, 58)) == "15:49:58"
+
+
+def test_format_date_in_every_controller_format():
+    # v00052: 0 dd.mm.yy, 1 mm.dd.yyyy, 2 yyyy.mm.dd.
+    day = date(2026, 12, 4)
+    assert format_date(day, 0) == "04.12.26"
+    assert format_date(day, 1) == "12.04.2026"
+    assert format_date(day, 2) == "2026.12.04"
+    # An unknown format falls back to dd.mm.yy.
+    assert format_date(day, 7) == "04.12.26"
+
+
+def test_parse_date_in_every_controller_format():
+    assert parse_date("04.12.26", 0) == date(2026, 12, 4)
+    assert parse_date("12.04.2026", 1) == date(2026, 12, 4)
+    assert parse_date("2026.12.04", 2) == date(2026, 12, 4)
+
+
+def test_parse_date_returns_none_when_it_does_not_fit():
+    assert parse_date("04.12.26", 2) is None
+    assert parse_date("yesterday", 0) is None
+    # A dash (value not available) is not a date.
+    assert parse_date("-", 0) is None
+
+
+def test_times_match_within_tolerance():
+    written = time(15, 49, 58)
+    assert times_match(written, "15:49:58")
+    assert times_match(written, "15:49:59")
+    assert times_match(written, "15:50:00")
+    assert not times_match(written, "15:50:01")
+    # The difference wraps on the 24-hour clock.
+    assert times_match(time(23, 59, 59), "00:00:01")
+    assert not times_match(time(23, 59, 59), "00:00:03")
+    # Text that is not hh:mm:ss never matches.
+    assert not times_match(written, "15:49")
+    assert not times_match(written, "-")

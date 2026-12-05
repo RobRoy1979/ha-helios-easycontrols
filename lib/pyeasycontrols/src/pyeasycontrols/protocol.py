@@ -14,6 +14,7 @@ The wire format, verified on a KWL EC 300 W R with easyControls 2.26:
 
 from __future__ import annotations
 
+from datetime import date, datetime, time
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
@@ -27,7 +28,6 @@ from .variables import ValueType
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from datetime import date, time
 
     from .variables import Variable
 
@@ -191,11 +191,63 @@ def normalize_mac_address(text: str) -> str | None:
     return ":".join(digits[i : i + 2] for i in range(0, _MAC_HEX_LENGTH, 2))
 
 
-def format_date(value: date) -> str:
-    """Format a date the way ``v00004``/holiday dates must be written: ``dd.mm.yy``."""
-    return value.strftime("%d.%m.%y")
+#: ``strftime`` pattern of every date format the controller knows (``v00052``:
+#: 0 ``dd.mm.yy``, 1 ``mm.dd.yyyy``, 2 ``yyyy.mm.dd``). The controller answers
+#: date variables (``v00004``, ``v00603``, ``v00604``) in its configured
+#: format, whichever format was written.
+DATE_FORMAT_STRFTIME: dict[int, str] = {0: "%d.%m.%y", 1: "%m.%d.%Y", 2: "%Y.%m.%d"}
+
+#: The date format used when ``v00052`` cannot be read (missing or unknown).
+DEFAULT_DATE_FORMAT = 0
+
+#: A written time and the controller's answer may differ by this many seconds:
+#: a second can pass between the write and the read-back.
+TIME_TOLERANCE_SECONDS = 2
+
+
+def format_date(value: date, date_format: int = DEFAULT_DATE_FORMAT) -> str:
+    """Format a date in the controller's date format (``v00052``).
+
+    ``v00004`` is only ever written as ``dd.mm.yy`` (format 0), as the
+    reference documents; the holiday dates ``v00603``/``v00604`` are written
+    and read in the configured format.
+    """
+    pattern = DATE_FORMAT_STRFTIME.get(date_format, DATE_FORMAT_STRFTIME[DEFAULT_DATE_FORMAT])
+    return value.strftime(pattern)
+
+
+def parse_date(text: str, date_format: int = DEFAULT_DATE_FORMAT) -> date | None:
+    """Parse a date in the controller's date format; ``None`` when it does not fit.
+
+    Used to verify date writes semantically: the controller answers in its
+    own format even when a different one was written.
+    """
+    pattern = DATE_FORMAT_STRFTIME.get(date_format, DATE_FORMAT_STRFTIME[DEFAULT_DATE_FORMAT])
+    try:
+        # The controller's dates carry no timezone: naive is the point.
+        return datetime.strptime(text, pattern).date()  # noqa: DTZ007
+    except ValueError:
+        return None
 
 
 def format_time(value: time) -> str:
     """Format a time the way ``v00005`` expects: ``hh:mm:ss``."""
     return value.strftime("%H:%M:%S")
+
+
+def times_match(written: time, text: str, tolerance: int = TIME_TOLERANCE_SECONDS) -> bool:
+    """Say whether a read-back ``hh:mm:ss`` is within ``tolerance`` seconds.
+
+    The difference is measured on the 24-hour clock, so ``23:59:59`` and
+    ``00:00:01`` are one second apart. Text that is not ``hh:mm:ss`` never
+    matches.
+    """
+    try:
+        # The wire time is naive local time on the controller clock.
+        answer = datetime.strptime(text, "%H:%M:%S").time()  # noqa: DTZ007
+    except ValueError:
+        return False
+    written_seconds = written.hour * 3600 + written.minute * 60 + written.second
+    answer_seconds = answer.hour * 3600 + answer.minute * 60 + answer.second
+    difference = abs(answer_seconds - written_seconds)
+    return min(difference, 86400 - difference) <= tolerance

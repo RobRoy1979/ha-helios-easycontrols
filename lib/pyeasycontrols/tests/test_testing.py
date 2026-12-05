@@ -8,6 +8,7 @@ effect of a stage write, the race answer and the fixture loading.
 
 import asyncio
 import struct
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,83 @@ async def test_fixture_loads_recorded_values():
         # Recorded as null: the firmware does not support it.
         with pytest.raises(UnsupportedVariableError):
             await client.read("v01120")
+        # The recorded device uses date format 2 (yyyy.mm.dd, v00052 = 2).
+        assert await client.read("v00004") == "2026.12.04"
+
+
+async def test_date_variables_answer_in_the_v00052_format(fan, client):
+    # The device parses whatever date was written and answers it in the
+    # format selected by v00052 (here 2: yyyy.mm.dd).
+    fan.values["v00052"] = "2"
+    fan.values["v00004"] = "04.12.26"
+    fan.values["v00603"] = "01.06.26"
+    assert await client.read("v00004") == "2026.12.04"
+    assert await client.read("v00603") == "2026.06.01"
+
+
+async def test_date_answer_follows_format_changes(fan, client):
+    fan.values["v00052"] = "0"
+    fan.values["v00004"] = "2026.12.04"
+    assert await client.read("v00004") == "04.12.26"
+
+
+async def test_unparseable_date_is_answered_unchanged(fan, client):
+    fan.values["v00052"] = "2"
+    fan.values["v00004"] = "not-a-date"
+    assert await client.read("v00004") == "not-a-date"
+
+
+async def test_clock_step_advances_the_time_on_read(fan, client):
+    fan.values["v00005"] = "15:49:58"
+    fan.clock_step = timedelta(seconds=1)
+    assert await client.read("v00005") == "15:49:59"
+
+
+async def test_clock_step_applies_between_write_and_read(fan, client):
+    # The read-back of a time write shows the advanced clock, like the
+    # ticking controller of the real device.
+    fan.clock_step = timedelta(seconds=2)
+    await client.write("v00005", "15:49:58", verify=False)
+    assert await client.read("v00005") == "15:50:00"
+
+
+async def test_stage_write_leaves_a_missing_mode_untouched(fan, client):
+    # The device only switches the mode when it is automatic (v00101 = 0).
+    fan.values["v00101"] = "-"
+    await client.write("v00102", 2, verify=False)
+    assert fan.values["v00101"] == "-"
+
+
+async def test_garbage_date_format_answers_in_the_default_format(fan, client):
+    fan.values["v00004"] = "04.12.26"
+    fan.values["v00052"] = "x"
+    assert await client.read("v00004") == "04.12.26"
+    fan.values["v00052"] = "9"
+    assert await client.read("v00004") == "04.12.26"
+
+
+async def test_unparseable_time_is_answered_unchanged(fan, client):
+    fan.values["v00005"] = "noon"
+    fan.clock_step = timedelta(seconds=1)
+    assert await client.read("v00005") == "noon"
+
+
+async def test_date_write_echo_is_reformatted(fan):
+    # A bare register read right after a date write echoes it in the v00052
+    # format, like the device.
+    async with ModbusTransport(fan.host, fan.port) as transport:
+        await transport.write_registers(1, encode_value_request("v00004", "05.12.26", 9))
+        fan.values["v00052"] = "2"
+        data = await transport.read_registers(1, 9)
+    assert data.startswith(b"v00004=2026.12.05")
+
+
+async def test_ignored_write_does_not_echo_a_non_date_variable(fan):
+    fan.accept_writes = False
+    async with ModbusTransport(fan.host, fan.port) as transport:
+        await transport.write_registers(1, encode_value_request("v00102", "2", 5))
+        data = await transport.read_registers(1, 8)
+    assert data.startswith(b"v00102=3")
 
 
 async def test_unknown_variable_answers_dash(client):

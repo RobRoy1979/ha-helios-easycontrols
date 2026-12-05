@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Self
 from .exceptions import EasyControlsProtocolError, UnsupportedVariableError
 from .models import DeviceInfo, OperatingMode
 from .protocol import (
+    DATE_FORMAT_STRFTIME,
+    DEFAULT_DATE_FORMAT,
     REQUEST_REGISTER,
     answer_matches,
     check_value_range,
@@ -26,13 +28,15 @@ from .protocol import (
     format_time,
     format_write_value,
     normalize_mac_address,
+    parse_date,
     strip_nulls,
+    times_match,
 )
 from .transport import DEFAULT_TIMEOUT, ModbusTransport
 from .variables import get_variable
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
     from datetime import date, datetime
     from types import TracebackType
 
@@ -165,9 +169,22 @@ class EasyControlsClient:
             await self._write_unlocked(name, value, verify=verify)
 
     async def _write_unlocked(
-        self, name: str, value: str | float | bool, *, verify: bool = True
+        self,
+        name: str,
+        value: str | float | bool,
+        *,
+        verify: bool = True,
+        readback_matcher: Callable[[str | None], bool] | None = None,
     ) -> None:
-        """Write one variable; the caller must hold the lock."""
+        """Write one variable; the caller must hold the lock.
+
+        ``readback_matcher`` replaces the literal read-back comparison for
+        variables the controller answers in a different notation than they
+        were written (dates come back in the controller's ``v00052`` format,
+        and a second can pass while the time is written). Without it the
+        read-back must equal the written text exactly. The matcher receives
+        the decoded read-back, which is ``None`` when the fan answers ``-``.
+        """
         variable = get_variable(name)
         check_writable(variable)
         check_value_range(variable, value)
@@ -180,12 +197,55 @@ class EasyControlsClient:
         _LOGGER.debug("Wrote %s=%s to the fan", name, text)
         if verify:
             readback = await self._read_unlocked(name)
-            if readback != text:
+            confirmed = (
+                readback_matcher(readback) if readback_matcher is not None else readback == text
+            )
+            if not confirmed:
                 msg = (
                     f"The fan did not confirm the write of {name}: it read back "
                     f"{readback!r} but {text!r} was written"
                 )
                 raise EasyControlsProtocolError(msg)
+
+    async def _read_date_format(self) -> int:
+        """Read the controller's date format (``v00052``).
+
+        Falls back to :data:`~pyeasycontrols.protocol.DEFAULT_DATE_FORMAT`
+        (and logs why) when the variable is missing, unreadable or carries
+        an unknown value.
+        """
+        try:
+            raw = await self._read_unlocked("v00052")
+            date_format = int(raw) if raw is not None else DEFAULT_DATE_FORMAT
+        except UnsupportedVariableError, ValueError:
+            _LOGGER.warning(
+                "The fan did not report its date format (v00052); assuming %d", DEFAULT_DATE_FORMAT
+            )
+            date_format = DEFAULT_DATE_FORMAT
+        if date_format not in DATE_FORMAT_STRFTIME:
+            _LOGGER.warning(
+                "The fan reported the unknown date format %d in v00052; assuming %d",
+                date_format,
+                DEFAULT_DATE_FORMAT,
+            )
+            date_format = DEFAULT_DATE_FORMAT
+        return date_format
+
+    async def _write_date(self, name: str, day: date, write_format: int, read_format: int) -> None:
+        """Write a date variable and verify it semantically.
+
+        The value is written in ``write_format`` and the read-back is parsed
+        in ``read_format`` (the controller's ``v00052`` format) before
+        comparing the date: the controller answers date variables in its
+        configured format even when a different one was written. For the
+        holiday dates both formats are the same - the reference documents
+        them as "date per v00052" for read and write.
+        """
+        await self._write_unlocked(
+            name,
+            format_date(day, write_format),
+            readback_matcher=lambda text: text is not None and parse_date(text, read_format) == day,
+        )
 
     # --- Device identity -------------------------------------------------------
 
@@ -271,13 +331,15 @@ class EasyControlsClient:
     ) -> None:
         """Program the holiday schedule and activate it.
 
-        The parameters (``v00602``-``v00606``, dates as ``dd.mm.yy``) are
-        written first and the mode (``v00601``) last, so a failed write can
-        never leave the fan running a half-programmed schedule.
+        The parameters (``v00602``-``v00606``) are written first and the
+        mode (``v00601``) last, so a failed write can never leave the fan
+        running a half-programmed schedule. The holiday dates are written
+        and verified in the controller's ``v00052`` date format.
         """
         async with self._lock:
-            await self._write_unlocked("v00603", format_date(start))
-            await self._write_unlocked("v00604", format_date(end))
+            date_format = await self._read_date_format()
+            await self._write_date("v00603", start, date_format, date_format)
+            await self._write_date("v00604", end, date_format, date_format)
             await self._write_unlocked("v00602", stage)
             await self._write_unlocked("v00605", interval_hours)
             await self._write_unlocked("v00606", on_minutes)
@@ -288,11 +350,29 @@ class EasyControlsClient:
         await self.write("v02015", 1)
 
     async def sync_clock(self, now: datetime) -> None:
-        """Set the controller's clock (``v00004``/``v00005``) to ``now``.
+        """Set the controller's clock to ``now``.
 
-        The date is written as ``dd.mm.yy`` because that is the only format
-        ``v00004`` accepts on write, independent of the read format.
+        ``now`` must be timezone-aware: the daylight-saving flag (``v00006``)
+        is derived from its ``dst()``. The date is written as ``dd.mm.yy``
+        (the only format ``v00004`` accepts on write) and verified by parsing
+        the read-back in the controller's ``v00052`` format, because the
+        controller answers date variables in its configured format whatever
+        was written. The time is accepted within a couple of seconds: a
+        second can pass between the write and the read-back.
         """
+        if now.tzinfo is None or now.utcoffset() is None:
+            msg = (
+                "sync_clock needs a timezone-aware datetime so the daylight-saving "
+                "flag (v00006) can be set; pass a datetime with a tzinfo"
+            )
+            raise ValueError(msg)
         async with self._lock:
-            await self._write_unlocked("v00004", format_date(now.date()))
-            await self._write_unlocked("v00005", format_time(now.time()))
+            date_format = await self._read_date_format()
+            written_time = now.time()
+            await self._write_date("v00004", now.date(), DEFAULT_DATE_FORMAT, date_format)
+            await self._write_unlocked(
+                "v00005",
+                format_time(written_time),
+                readback_matcher=lambda text: text is not None and times_match(written_time, text),
+            )
+            await self._write_unlocked("v00006", 1 if now.dst() else 0)

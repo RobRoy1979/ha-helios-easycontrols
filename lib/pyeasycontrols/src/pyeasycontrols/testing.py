@@ -15,7 +15,11 @@ the easyControls 2.x gateway of a Helios KWL fan:
   catalog's writable flags or value ranges, because the real device does
   not either (that is the library's job);
 * writing the fan stage (``v00102``) switches the operating mode
-  (``v00101``) to manual, like the device does;
+  (``v00101``) to manual when it is automatic, like the device does;
+* the date variables (``v00004``, ``v00603``, ``v00604``) are answered in
+  the format selected by the stored ``v00052`` value, whatever format was
+  written, and :attr:`clock_step` can advance the simulated controller
+  time (``v00005``) between a write and its read-back;
 * fault injection covers the misbehaviours seen on the shared request
   register and on slow networks: delayed answers, dropped connections,
   Modbus exception responses, answers carrying another variable's name
@@ -35,8 +39,11 @@ from __future__ import annotations
 import asyncio
 import json
 import struct
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
+
+from .protocol import DATE_FORMAT_STRFTIME, DEFAULT_DATE_FORMAT, parse_date
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -50,9 +57,16 @@ FC_WRITE = 16
 _MIN_READ_PDU_LEN = 3
 
 #: Variable the simulator switches to manual mode when the fan stage is
-#: written (the device sets ``v00101`` to 1 on a manual stage write).
+#: written while the mode is automatic (the device sets ``v00101`` to 1).
 _STAGE_VARIABLE = "v00102"
 _MODE_VARIABLE = "v00101"
+
+#: Date variables the simulator answers in the format selected by ``v00052``,
+#: whatever format was written (measured on the real device).
+_DATE_VARIABLES = ("v00004", "v00603", "v00604")
+
+#: The controller time variable, advanced by :attr:`clock_step` on read.
+_TIME_VARIABLE = "v00005"
 
 
 def _pad(data: bytes, size: int) -> bytes:
@@ -116,6 +130,10 @@ class FakeEasyControls:
         #: When False the fan ignores writes: FC03 answers with the stored
         #: value instead of echoing the written string.
         self.accept_writes = True
+        #: Test hook: advances the simulated controller time (``v00005``) by
+        #: this much on every read answer, reproducing a second passing
+        #: between a time write and its read-back. Zero by default.
+        self.clock_step = timedelta(0)
         #: How many client connections were accepted so far.
         self.connection_count = 0
         self._server: asyncio.Server | None = None
@@ -258,8 +276,9 @@ class FakeEasyControls:
             name, value = text.split("=", 1)
             if self.accept_writes:
                 self.values[name] = value
-                if name == _STAGE_VARIABLE:
-                    # The device switches to manual mode on a stage write.
+                if name == _STAGE_VARIABLE and self.values.get(_MODE_VARIABLE) == "0":
+                    # The device switches to manual mode on a stage write
+                    # while the mode is automatic.
                     self.values[_MODE_VARIABLE] = "1"
         return bytes([FC_WRITE]) + body[1:5]
 
@@ -275,7 +294,14 @@ class FakeEasyControls:
             last = self.commands[-1]
             if "=" in last:
                 name = last.split("=", 1)[0]
-                answer = last if self.accept_writes else f"{name}={self.values.get(name) or '-'}"
+                if name in _DATE_VARIABLES or name == _TIME_VARIABLE:
+                    # The device answers date variables in its v00052 format
+                    # and its clock keeps ticking, whatever was written.
+                    answer = self._answer_for(name)
+                elif self.accept_writes:
+                    answer = last
+                else:
+                    answer = f"{name}={self.values.get(name) or '-'}"
             else:
                 answer = self._answer_for(last)
         data = _pad(answer.encode("ascii") + b"\x00", quantity * 2)
@@ -287,4 +313,41 @@ class FakeEasyControls:
         if value is None:
             # Not supported by the firmware: an all-NUL register block.
             return ""
+        if name in _DATE_VARIABLES:
+            value = self._reformat_date(value)
+        if name == _TIME_VARIABLE and self.clock_step:
+            value = self._advance_time(value)
         return f"{name}={value}"
+
+    def _reformat_date(self, value: str) -> str:
+        """Answer a stored date in the format selected by ``v00052``.
+
+        The real device parses whatever date was written and answers it in
+        its configured format; values that fit no known format are answered
+        unchanged.
+        """
+        for date_format in DATE_FORMAT_STRFTIME:
+            parsed = parse_date(value, date_format)
+            if parsed is not None:
+                return parsed.strftime(DATE_FORMAT_STRFTIME[self._date_format()])
+        return value
+
+    def _date_format(self) -> int:
+        """Return the stored ``v00052`` date format, defaulting when unknown."""
+        raw = self.values.get("v00052")
+        try:
+            date_format = int(raw) if raw not in (None, "-") else DEFAULT_DATE_FORMAT
+        except ValueError:
+            date_format = DEFAULT_DATE_FORMAT
+        if date_format not in DATE_FORMAT_STRFTIME:
+            return DEFAULT_DATE_FORMAT
+        return date_format
+
+    def _advance_time(self, value: str) -> str:
+        """Add :attr:`clock_step` to a stored ``hh:mm:ss`` (test hook)."""
+        try:
+            # The simulated clock is naive local time, like the device's.
+            moment = datetime.strptime(value, "%H:%M:%S")  # noqa: DTZ007
+        except ValueError:
+            return value
+        return (moment + self.clock_step).strftime("%H:%M:%S")

@@ -1,6 +1,7 @@
 """Tests for the high-level client against the simulated fan."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -249,9 +250,77 @@ async def test_clear_error(client, fan):
 
 
 async def test_sync_clock(client, fan):
-    # The controller clock is naive local time, so the tzinfo is irrelevant.
-    await client.sync_clock(datetime(2026, 12, 5, 15, 49, 58))  # noqa: DTZ001
-    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58"]
+    now = datetime(2026, 12, 5, 15, 49, 58, tzinfo=UTC)
+    await client.sync_clock(now)
+    # v00052 is read first to verify the date read-back semantically;
+    # v00004 is written as dd.mm.yy (the only accepted write format),
+    # v00006 carries the daylight-saving flag (UTC: winter, 0).
+    assert fan.read_commands[0] == "v00052"
+    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58", "v00006=0"]
+
+
+async def test_sync_clock_rejects_naive_datetime(client, fan):
+    with pytest.raises(ValueError, match="timezone-aware"):
+        await client.sync_clock(datetime(2026, 12, 5, 15, 49, 58))  # noqa: DTZ001
+    assert fan.commands == []
+
+
+async def test_sync_clock_sets_summer_time_flag(client, fan):
+    # A datetime inside daylight saving time writes 1 to v00006.
+    now = datetime(2026, 7, 1, 12, 0, 0, tzinfo=ZoneInfo("Europe/Budapest"))
+    await client.sync_clock(now)
+    assert "v00006=1" in fan.write_commands
+
+
+async def test_sync_clock_with_device_date_format(client, fan):
+    # The real device answers dates in the v00052 format (2: yyyy.mm.dd)
+    # whatever was written; the literal comparison would never confirm.
+    fan.values["v00052"] = "2"
+    now = datetime(2026, 12, 5, 15, 49, 58, tzinfo=UTC)
+    await client.sync_clock(now)
+    assert fan.write_commands[0] == "v00004=05.12.26"
+    # The read-back came back as 2026.12.05 and still confirmed the write.
+    assert fan.values["v00004"] == "05.12.26"
+
+
+async def test_sync_clock_tolerates_a_drifting_second(client, fan):
+    fan.clock_step = timedelta(seconds=2)
+    now = datetime(2026, 12, 5, 15, 49, 58, tzinfo=UTC)
+    await client.sync_clock(now)
+    assert "v00005=15:49:58" in fan.write_commands
+
+
+async def test_sync_clock_rejects_drift_beyond_tolerance(client, fan):
+    fan.clock_step = timedelta(seconds=3)
+    now = datetime(2026, 12, 5, 15, 49, 58, tzinfo=UTC)
+    with pytest.raises(EasyControlsProtocolError, match="did not confirm the write of v00005"):
+        await client.sync_clock(now)
+
+
+async def test_set_holiday_uses_the_device_date_format(client, fan):
+    # v00603/v00604 are "date per v00052" for read and write: with format 2
+    # the dates go on the wire as yyyy.mm.dd.
+    fan.values["v00052"] = "2"
+    await client.set_holiday(
+        mode=1,
+        start=date(2026, 6, 1),
+        end=date(2026, 6, 13),
+        stage=2,
+        interval_hours=3,
+        on_minutes=45,
+    )
+    assert fan.write_commands[:2] == ["v00603=2026.06.01", "v00604=2026.06.13"]
+    assert fan.write_commands[2:] == ["v00602=2", "v00605=3", "v00606=45", "v00601=1"]
+
+
+async def test_sync_clock_falls_back_when_date_format_unreadable(client, fan):
+    # Unsupported (all-NUL answer), garbage and unknown v00052 values all
+    # fall back to the default format instead of failing the clock sync.
+    now = datetime(2026, 12, 5, 15, 49, 58, tzinfo=UTC)
+    for raw_format in (None, "x", "9"):
+        fan.values["v00052"] = raw_format
+        await client.sync_clock(now)
+    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58", "v00006=0"] * 3
 
 
 async def test_client_host_port(client, fan):
