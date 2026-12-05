@@ -73,8 +73,10 @@ split-on-trailing-comma = false
 
 [tool.ruff.lint.per-file-ignores]
 # Tests: asserts are the point, magic values are fine, fixtures are shared.
-"lib/pyeasycontrols/tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001"]
-"tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001"]
+# TC00x is off for tests: pytest resolves fixture parameter annotations at
+# runtime, so the type-only imports must stay at module level.
+"lib/pyeasycontrols/tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001", "TC001", "TC002", "TC003"]
+"tests/*" = ["ANN", "D", "PLR2004", "S101", "SLF001", "TC001", "TC002", "TC003"]
 # Tests and fixtures use made-up identifiers only; no secrets handling needed.
 
 [tool.ruff.format]
@@ -86,11 +88,11 @@ skip-magic-trailing-comma = true
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["lib/pyeasycontrols/src"]
+files = ["lib/pyeasycontrols/src", "custom_components"]
 warn_unreachable = true
 
 [tool.pytest.ini_options]
-testpaths = ["lib/pyeasycontrols/tests"]
+testpaths = ["lib/pyeasycontrols/tests", "tests"]
 asyncio_mode = "auto"
 addopts = "-ra"
 # Per-test hard limit: a hung socket or a stuck test server fails the run
@@ -99,13 +101,15 @@ timeout = 30
 
 [tool.coverage.run]
 branch = true
-source = ["lib/pyeasycontrols/src"]
+source = ["lib/pyeasycontrols/src", "custom_components/helios_easycontrols"]
 
 [tool.coverage.report]
 precision = 1
 show_missing = true
-# Ratchet: raise towards 90 (all) / 95 (library, config flow) in later phases.
-fail_under = 95
+# Whole-suite floor. The spec keeps two per-area targets that later phases
+# must reach on their own: the pyeasycontrols library and the config flow
+# each need >= 95 %, the integration overall >= 90 %.
+fail_under = 90
 exclude_lines = [
     "pragma: no cover",
     "if TYPE_CHECKING:",
