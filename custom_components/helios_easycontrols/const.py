@@ -75,8 +75,10 @@ EXTERNAL_SENSOR_NAME_VARIABLES = (
 #: Value slot -> its name variable. The reference does not pair the name
 #: slots with the value slots explicitly; the positional pairing assumed
 #: here (FTF name 1-i with humidity value 1-i, CO2 with CO2, VOC with VOC,
-#: and no name slot for the temperature values) was confirmed for the first
-#: FTF slot on the real device.
+#: and no name slot for the temperature values) is taken from the
+#: reference's slot order and was NOT verified on a real device. An FTF
+#: sensor reports both humidity and temperature, so the FTF name of a slot
+#: also belongs to the temperature value slot of the same index.
 EXTERNAL_SENSOR_NAME_BY_VALUE: dict[str, str] = {
     **dict(zip(EXTERNAL_HUMIDITY_SENSORS, EXTERNAL_FTF_SENSOR_NAMES, strict=True)),
     **dict(zip(EXTERNAL_CO2_SENSORS, EXTERNAL_CO2_SENSOR_NAMES, strict=True)),

@@ -182,3 +182,39 @@ async def test_targeted_refresh_rereads_only_requested(
     await coordinator.async_refresh_variables(["v00102"])
     assert fake_fan.read_commands == ["v00102"]
     assert coordinator.data.fan_stage == 2
+
+
+async def test_connection_recovery_logged_once(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The recovery line is logged once, not on every later cycle."""
+    entry = _entry(hass, fake_fan)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+
+    fake_fan.exception_code_once = 5
+    caplog.set_level(logging.INFO, logger="custom_components.helios_easycontrols.coordinator")
+    with pytest.raises(UpdateFailed):
+        await coordinator._async_update_data()
+
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    recoveries = [r for r in caplog.records if "is back" in r.getMessage()]
+    assert len(recoveries) == 1
+
+
+async def test_targeted_refresh_keeps_previous_value_when_none(
+    hass: HomeAssistant, fake_fan: FakeEasyControls
+) -> None:
+    """A re-read answering ``-`` (None) must not wipe the previous raw value."""
+    entry = _entry(hass, fake_fan)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+
+    previous = coordinator.data.raw["v00104"]
+    assert previous is not None
+    fake_fan.values["v00104"] = "-"
+    await coordinator.async_refresh_variables(["v00104"])
+    assert coordinator.data.raw["v00104"] == previous

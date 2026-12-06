@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up a Helios fan",
+        "description": "Enter the address of the fan's easyControls controller. Modbus-TCP must be enabled in the controller's settings; no password is needed.",
+        "data": {
+          "host": "Host or IP address",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The IP address or host name of the fan's easyControls controller.",
+          "port": "The Modbus-TCP port of the controller; 502 is the standard."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Discovered Helios fan",
+        "description": "Home Assistant found a Helios fan on the network via DHCP: a {model} at {ip}. Set this fan up?"
+      },
+      "reconfigure": {
+        "title": "Change the fan's address",
+        "description": "Enter the new address of the fan. The entry can only be changed while the same fan answers at the new address.",
+        "data": {
+          "host": "Host or IP address",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The IP address or host name of the fan's easyControls controller.",
+          "port": "The Modbus-TCP port of the controller; 502 is the standard."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the fan at this address. Check the address, and that Modbus-TCP is enabled in the easyControls settings.",
+      "timeout": "The fan did not answer in time. The controller answers slowly; try again, and check the network connection if it keeps happening.",
+      "not_easycontrols": "The device at this address did not answer like an easyControls controller. Check that the address points at a Helios fan with easyControls 2.x.",
+      "unknown": "An unexpected error occurred. Check the Home Assistant log for details."
+    },
+    "abort": {
+      "already_configured": "This fan is already set up. Remove the existing entry first if you want to set it up again.",
+      "cannot_connect": "Could not connect to the fan. Check the address, and that Modbus-TCP is enabled in the easyControls settings.",
+      "timeout": "The fan did not answer in time. The controller answers slowly; try again later, and check the network connection if it keeps happening.",
+      "not_easycontrols": "The discovered device did not answer like an easyControls controller, or its MAC address does not match. Check that the address belongs to the Helios fan that was discovered.",
+      "unknown": "An unexpected error occurred. Check the Home Assistant log for details.",
+      "wrong_device": "A different fan answered at this address. An entry's address can only be changed while the same fan answers at it."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling settings",
+        "description": "Change how often the fan is read. The fast values (mode, stage, temperatures, fan speeds) are read on every cycle; the slow values (settings, statistics, filter) every N-th cycle.",
+        "data": {
+          "scan_interval": "Scan interval (seconds)",
+          "slow_refresh_every": "Slow refresh every (cycles)"
+        },
+        "data_description": {
+          "scan_interval": "How often the fan is read, in seconds (15-300). The controller answers slowly, so do not go below 15.",
+          "slow_refresh_every": "Read the slow variables (settings, statistics, filter, external sensors) every N-th coordinator cycle."
+        }
+      }
+    }
+  }
+}

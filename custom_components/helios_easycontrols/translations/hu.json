@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Helios szellőztető beállítása",
+        "description": "Add meg a szellőztető easyControls vezérlőjének címét. A vezérlőn a Modbus-TCP-nek bekapcsolva kell lennie; jelszó nem kell hozzá.",
+        "data": {
+          "host": "Cím",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Az easyControls vezérlő IP-címe vagy gépneve.",
+          "port": "A vezérlő Modbus-TCP portja, alapértelmezetten 502."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Helios szellőztető a hálózaton",
+        "description": "A Home Assistant talált egy Helios szellőztetőt a hálózaton: {model}, címe {ip}. Beállítod?"
+      },
+      "reconfigure": {
+        "title": "A szellőztető címének módosítása",
+        "description": "Add meg a szellőztető új címét. A módosítás csak akkor menthető, ha az új címen ugyanaz a szellőztető válaszol.",
+        "data": {
+          "host": "Cím",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Az easyControls vezérlő IP-címe vagy gépneve.",
+          "port": "A vezérlő Modbus-TCP portja, alapértelmezetten 502."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "A szellőztető nem érhető el ezen a címen. Ellenőrizd a címet, és hogy a Modbus-TCP be van-e kapcsolva az easyControls webes felületén.",
+      "timeout": "A szellőztető nem válaszolt időben. A vezérlő lassú, ezért próbáld újra; ha ismétlődik, ellenőrizd a hálózati kapcsolatot.",
+      "not_easycontrols": "Ezen a címen nem easyControls vezérlő válaszol. Ellenőrizd, hogy a cím egy easyControls 2.x vezérlős Helios szellőztetőé-e.",
+      "unknown": "Váratlan hiba történt. A részleteket a Home Assistant naplójában találod."
+    },
+    "abort": {
+      "already_configured": "Ez a szellőztető már be van állítva. Ha újra be akarod állítani, előbb töröld a meglévő bejegyzést.",
+      "cannot_connect": "A szellőztető nem érhető el. Ellenőrizd, hogy be van-e kapcsolva, és hogy a Modbus-TCP be van-e kapcsolva az easyControls webes felületén.",
+      "timeout": "A szellőztető nem válaszolt időben. A vezérlő lassú, ezért próbáld újra később; ha ismétlődik, ellenőrizd a hálózati kapcsolatot.",
+      "not_easycontrols": "A talált eszköz nem easyControls vezérlőként válaszolt, vagy a MAC-címe nem egyezik. Ellenőrizd, hogy a cím valóban a talált Helios szellőztetőé-e.",
+      "unknown": "Váratlan hiba történt. A részleteket a Home Assistant naplójában találod.",
+      "wrong_device": "Ezen a címen egy másik szellőztető válaszol. A cím csak akkor módosítható, ha rajta ugyanaz a szellőztető válaszol; a bejegyzés a régi címet tartja meg."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Lekérdezési beállítások",
+        "description": "Itt állíthatod be, milyen gyakran kérdezze le a Home Assistant a szellőztetőt. A gyorsan változó értékeket (üzemmód, fokozat, hőmérsékletek, fordulatszámok) minden lekérdezéskor, a ritkán változókat (beállítások, statisztikák, szűrő) csak minden N. lekérdezéskor olvassa be.",
+        "data": {
+          "scan_interval": "Lekérdezési időköz (másodperc)",
+          "slow_refresh_every": "Ritkán változó értékek frissítése (minden N. lekérdezéskor)"
+        },
+        "data_description": {
+          "scan_interval": "Hány másodpercenként kérdezze le a szellőztetőt (15–300). A vezérlő lassan válaszol, egy lekérdezés néhány másodpercig tart.",
+          "slow_refresh_every": "A beállítások, statisztikák és a szűrőadatok ennyi lekérdezésenként frissülnek (1 = minden alkalommal)."
+        }
+      }
+    }
+  }
+}
