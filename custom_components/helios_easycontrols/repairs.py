@@ -17,8 +17,7 @@ from homeassistant.components.repairs import RepairsFlow
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.util import dt as dt_util
 
-from pyeasycontrols.exceptions import EasyControlsError
-
+from ._lib import pyeasycontrols
 from .const import clock_drift_issue_id
 
 if TYPE_CHECKING:
@@ -55,7 +54,7 @@ class ClockDriftFixFlow(RepairsFlow):
             return self.async_abort(reason="entry_not_loaded")
         try:
             await coordinator.client.sync_clock(dt_util.now())
-        except EasyControlsError:
+        except pyeasycontrols.EasyControlsError:
             return self.async_abort(reason="cannot_connect")
         return self.async_create_entry(data={})
 

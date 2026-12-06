@@ -29,8 +29,7 @@ from homeassistant.const import (
     UnitOfTime,
 )
 
-from pyeasycontrols import get_variable
-
+from ._lib import pyeasycontrols
 from .const import EXTERNAL_CO2_SENSORS, EXTERNAL_HUMIDITY_SENSORS, EXTERNAL_VOC_SENSORS
 from .entity import HeliosEntity, raw_float, raw_int, sensor_kind_exists
 
@@ -40,7 +39,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from pyeasycontrols import Snapshot
+    Snapshot = pyeasycontrols.Snapshot
 
     from . import HeliosConfigEntry
     from .coordinator import HeliosCoordinator
@@ -101,7 +100,7 @@ def _number_description(  # noqa: PLR0913 - the factory mirrors the description 
     The minimum and maximum come from the library's variable catalog so
     the integration never carries a second copy of the device's ranges.
     """
-    entry = get_variable(variable)
+    entry = pyeasycontrols.get_variable(variable)
     if entry.minimum is None or entry.maximum is None:
         # The catalog is static; a number variable without a documented
         # range is a catalog bug, caught here at import time.

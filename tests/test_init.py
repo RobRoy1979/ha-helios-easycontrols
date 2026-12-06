@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import custom_components.helios_easycontrols as helios_init
 import pytest
 from custom_components.helios_easycontrols.const import (
     CONF_HOST,
@@ -105,14 +104,16 @@ async def test_setup_closes_client_when_first_refresh_fails(
 ) -> None:
     """A failing first refresh must not leak the open Modbus connection."""
     clients: list[EasyControlsClient] = []
-    real_client = helios_init.EasyControlsClient
+    real_client = EasyControlsClient
 
     def factory(host: str, port: int) -> EasyControlsClient:
         client = real_client(host, port)
         clients.append(client)
         return client
 
-    monkeypatch.setattr(helios_init, "EasyControlsClient", factory)
+    # The integration reaches the client through the library module
+    # (``pyeasycontrols.EasyControlsClient``), so the patch goes there.
+    monkeypatch.setattr("pyeasycontrols.EasyControlsClient", factory)
 
     async def fail(_self: HeliosCoordinator) -> Snapshot:
         message = "injected refresh failure"

@@ -24,15 +24,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode
 
-from pyeasycontrols import DeviceInfo, EasyControlsClient
-from pyeasycontrols.exceptions import (
-    EasyControlsConnectionError,
-    EasyControlsError,
-    EasyControlsProtocolError,
-    EasyControlsTimeoutError,
-)
-from pyeasycontrols.protocol import normalize_mac_address
-
+from ._lib import protocol, pyeasycontrols
 from .const import (
     CONF_HOST,
     CONF_PORT,
@@ -60,13 +52,13 @@ MIN_SLOW_REFRESH_EVERY = 1
 MAX_SLOW_REFRESH_EVERY = 60
 
 
-def _flow_error(err: EasyControlsError) -> str:
+def _flow_error(err: pyeasycontrols.EasyControlsError) -> str:
     """Map a library error onto a config-flow error/abort key."""
-    if isinstance(err, EasyControlsTimeoutError):
+    if isinstance(err, pyeasycontrols.EasyControlsTimeoutError):
         return "timeout"
-    if isinstance(err, EasyControlsConnectionError):
+    if isinstance(err, pyeasycontrols.EasyControlsConnectionError):
         return "cannot_connect"
-    if isinstance(err, EasyControlsProtocolError):
+    if isinstance(err, pyeasycontrols.EasyControlsProtocolError):
         return "not_easycontrols"
     return "unknown"
 
@@ -93,7 +85,7 @@ class HeliosConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Start with no pending discovery."""
-        self._discovery: tuple[DeviceInfo, str] | None = None
+        self._discovery: tuple[pyeasycontrols.DeviceInfo, str] | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the fan's address and validate it against the controller."""
@@ -102,9 +94,9 @@ class HeliosConfigFlow(ConfigFlow, domain=DOMAIN):
             host = str(user_input[CONF_HOST]).strip()
             port = int(user_input[CONF_PORT])
             try:
-                async with EasyControlsClient(host, port) as client:
+                async with pyeasycontrols.EasyControlsClient(host, port) as client:
                     device_info = await client.get_device_info()
-            except EasyControlsError as err:
+            except pyeasycontrols.EasyControlsError as err:
                 errors["base"] = _flow_error(err)
             except Exception:
                 _LOGGER.exception("Unexpected error while connecting to %s:%s", host, port)
@@ -118,7 +110,7 @@ class HeliosConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
         """Confirm a fan the DHCP integration discovered."""
-        mac = normalize_mac_address(discovery_info.macaddress)
+        mac = protocol.normalize_mac_address(discovery_info.macaddress)
         if mac is None:
             return self.async_abort(reason="not_easycontrols")
         await self.async_set_unique_id(mac)
@@ -127,9 +119,9 @@ class HeliosConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
 
         try:
-            async with EasyControlsClient(discovery_info.ip, DEFAULT_PORT) as client:
+            async with pyeasycontrols.EasyControlsClient(discovery_info.ip, DEFAULT_PORT) as client:
                 device_info = await client.get_device_info()
-        except EasyControlsError as err:
+        except pyeasycontrols.EasyControlsError as err:
             return self.async_abort(reason=_flow_error(err))
 
         if device_info.mac_address is None or device_info.mac_address != mac:
@@ -168,9 +160,9 @@ class HeliosConfigFlow(ConfigFlow, domain=DOMAIN):
             host = str(user_input[CONF_HOST]).strip()
             port = int(user_input[CONF_PORT])
             try:
-                async with EasyControlsClient(host, port) as client:
+                async with pyeasycontrols.EasyControlsClient(host, port) as client:
                     device_info = await client.get_device_info()
-            except EasyControlsError as err:
+            except pyeasycontrols.EasyControlsError as err:
                 errors["base"] = _flow_error(err)
             except Exception:
                 _LOGGER.exception("Unexpected error while connecting to %s:%s", host, port)
@@ -194,7 +186,7 @@ class HeliosConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _finish_address(
-        self, host: str, port: int, device_info: DeviceInfo
+        self, host: str, port: int, device_info: pyeasycontrols.DeviceInfo
     ) -> ConfigFlowResult:
         """Create the entry for a validated address, unless it is configured."""
         if device_info.mac_address is None:

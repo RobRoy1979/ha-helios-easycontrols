@@ -1,14 +1,15 @@
 {
     "domain": "helios_easycontrols",
     "name": "Helios easyControls",
-    "codeowners": [],
+    "codeowners": ["@robroy1979"],
     "config_flow": true,
     "dependencies": [],
     "dhcp": [{ "macaddress": "804B20*" }],
-    "documentation": "https://github.com/example/helios_easycontrols",
+    "documentation": "https://github.com/robroy1979/ha-helios-easycontrols",
     "integration_type": "device",
     "iot_class": "local_polling",
-    "issue_tracker": "https://github.com/example/helios_easycontrols/issues",
+    "issue_tracker": "https://github.com/robroy1979/ha-helios-easycontrols/issues",
+    "loggers": ["pyeasycontrols"],
     "requirements": ["pyeasycontrols==0.1.0"],
     "version": "0.1.0"
 }

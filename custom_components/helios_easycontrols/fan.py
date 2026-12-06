@@ -24,9 +24,7 @@ from homeassistant.components.fan.const import FanEntityFeature
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util.percentage import percentage_to_ranged_value, ranged_value_to_percentage
 
-from pyeasycontrols import EasyControlsClient, HolidayMode, OperatingMode
-from pyeasycontrols.exceptions import EasyControlsError
-
+from ._lib import pyeasycontrols
 from .const import DOMAIN, FAN_VARIABLES
 from .entity import HeliosEntity
 from .services import catalog_range
@@ -38,7 +36,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from pyeasycontrols import Snapshot
+    Snapshot = pyeasycontrols.Snapshot
 
     from . import HeliosConfigEntry
     from .coordinator import HeliosCoordinator
@@ -122,9 +120,9 @@ class HeliosFan(HeliosEntity, FanEntity):
             return "party"
         if snapshot.quiet_mode_active:
             return "quiet"
-        if snapshot.operating_mode is OperatingMode.AUTO:
+        if snapshot.operating_mode is pyeasycontrols.OperatingMode.AUTO:
             return "auto"
-        if snapshot.operating_mode is OperatingMode.MANUAL:
+        if snapshot.operating_mode is pyeasycontrols.OperatingMode.MANUAL:
             return "manual"
         return None
 
@@ -235,13 +233,17 @@ class HeliosFan(HeliosEntity, FanEntity):
         if preset_mode == "quiet":
             await self._async_execute(client.start_quiet, _REFRESH)
             return
-        mode = OperatingMode.AUTO if preset_mode == "auto" else OperatingMode.MANUAL
+        mode = (
+            pyeasycontrols.OperatingMode.AUTO
+            if preset_mode == "auto"
+            else pyeasycontrols.OperatingMode.MANUAL
+        )
         await self._async_execute(
             lambda: self._async_stop_programs_and_set_mode(client, mode), _REFRESH
         )
 
     async def _async_stop_programs_and_set_mode(
-        self, client: EasyControlsClient, mode: OperatingMode
+        self, client: pyeasycontrols.EasyControlsClient, mode: pyeasycontrols.OperatingMode
     ) -> None:
         """Stop party and quiet only while they run, then write the mode.
 
@@ -312,9 +314,9 @@ class HeliosFan(HeliosEntity, FanEntity):
         mode (``v00601``) last, so a failed write never leaves the fan
         running a half-programmed schedule.
         """
-        holiday_mode = HolidayMode[mode.upper()]
+        holiday_mode = pyeasycontrols.HolidayMode[mode.upper()]
         client = self.coordinator.client
-        if holiday_mode is HolidayMode.OFF:
+        if holiday_mode is pyeasycontrols.HolidayMode.OFF:
             await self._async_execute(lambda: client.write("v00601", 0), ("v00601",))
             return
         if start_date is None:
@@ -328,7 +330,7 @@ class HeliosFan(HeliosEntity, FanEntity):
             raise ServiceValidationError(
                 msg, translation_domain=DOMAIN, translation_key="holiday_end_before_start"
             )
-        if holiday_mode is HolidayMode.INTERVAL:
+        if holiday_mode is pyeasycontrols.HolidayMode.INTERVAL:
             if interval_hours is None:
                 _raise_missing_holiday_field("interval_hours")
             if on_minutes is None:
@@ -358,7 +360,7 @@ class HeliosFan(HeliosEntity, FanEntity):
             raw: str | None = None
             try:
                 raw = await client.read(name)
-            except EasyControlsError as err:
+            except pyeasycontrols.EasyControlsError as err:
                 _LOGGER.warning("Could not read %s for the constant holiday program: %s", name, err)
             value: int | None = None
             if raw is not None:

@@ -15,9 +15,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 
-from pyeasycontrols import EasyControlsClient
-from pyeasycontrols.exceptions import EasyControlsError
-
+from ._lib import pyeasycontrols
 from .const import (
     CONF_HOST,
     CONF_PORT,
@@ -62,10 +60,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> bo
     """Set up Helios easyControls from a config entry."""
     host = entry.data[CONF_HOST]
     port = entry.data.get(CONF_PORT, DEFAULT_PORT)
-    client = EasyControlsClient(host, port)
+    client = pyeasycontrols.EasyControlsClient(host, port)
     try:
         device_info = await client.get_device_info()
-    except EasyControlsError as err:
+    except pyeasycontrols.EasyControlsError as err:
         await client.aclose()
         message = (
             f"The fan at {host}:{port} did not answer or did not answer "

@@ -1,0 +1,7 @@
+{
+  "name": "Helios easyControls",
+  "homeassistant": "2026.10.0",
+  "zip_release": true,
+  "filename": "helios_easycontrols.zip",
+  "render_readme": true
+}

@@ -19,8 +19,7 @@ from typing import TYPE_CHECKING
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
 
-from pyeasycontrols import ControlMode, OperatingMode
-
+from ._lib import pyeasycontrols
 from .const import (
     EXTERNAL_CO2_SENSORS,
     EXTERNAL_HUMIDITY_SENSORS,
@@ -35,7 +34,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from pyeasycontrols import Snapshot
+    Snapshot = pyeasycontrols.Snapshot
 
     from . import HeliosConfigEntry
     from .coordinator import HeliosCoordinator
@@ -46,15 +45,15 @@ _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 1
 
 #: Option -> operating mode value written to ``v00101``.
-_OPERATING_MODE_VALUES: dict[str, OperatingMode] = {
-    "auto": OperatingMode.AUTO,
-    "manual": OperatingMode.MANUAL,
+_OPERATING_MODE_VALUES: dict[str, pyeasycontrols.OperatingMode] = {
+    "auto": pyeasycontrols.OperatingMode.AUTO,
+    "manual": pyeasycontrols.OperatingMode.MANUAL,
 }
 
 #: The demand-control options, in the controller's own order: the web
 #: interface codes them 0 = off, 1 = stepped, 2 = stepless, which is
 #: exactly the library's ``ControlMode`` enum.
-_CONTROL_MODE_OPTIONS = [mode.name.lower() for mode in ControlMode]
+_CONTROL_MODE_OPTIONS = [mode.name.lower() for mode in pyeasycontrols.ControlMode]
 
 
 @dataclass(kw_only=True, frozen=True)
@@ -94,7 +93,7 @@ def _control_mode_state(variable: str) -> Callable[[Snapshot], str | None]:
         if value is None:
             return None
         try:
-            return ControlMode(value).name.lower()
+            return pyeasycontrols.ControlMode(value).name.lower()
         except ValueError:
             _LOGGER.warning("Variable %s has an unknown control mode: %r", variable, value)
             return None
@@ -116,7 +115,7 @@ def _write_control_mode(variable: str) -> Callable[[HeliosCoordinator, str], Awa
 
     async def write(coordinator: HeliosCoordinator, option: str) -> None:
         """Write the demand-control mode variable."""
-        mode = ControlMode[option.upper()]
+        mode = pyeasycontrols.ControlMode[option.upper()]
         await coordinator.client.write(variable, int(mode))
 
     return write

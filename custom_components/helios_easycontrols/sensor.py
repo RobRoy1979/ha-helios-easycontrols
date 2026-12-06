@@ -49,7 +49,9 @@ if TYPE_CHECKING:
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
     from homeassistant.helpers.typing import StateType
 
-    from pyeasycontrols import Snapshot
+    from ._lib import pyeasycontrols
+
+    Snapshot = pyeasycontrols.Snapshot
 
     from . import HeliosConfigEntry
     from .coordinator import HeliosCoordinator

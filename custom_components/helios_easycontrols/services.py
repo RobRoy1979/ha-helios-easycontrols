@@ -21,8 +21,7 @@ from homeassistant.components.fan.const import DOMAIN as FAN_DOMAIN
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_platform_entity_service
 
-from pyeasycontrols import HolidayMode, get_variable
-
+from ._lib import pyeasycontrols
 from .const import DOMAIN
 
 if TYPE_CHECKING:
@@ -31,7 +30,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 #: The holiday program modes; the same names the holiday sensor reports.
-HOLIDAY_MODE_OPTIONS = tuple(mode.name.lower() for mode in HolidayMode)
+HOLIDAY_MODE_OPTIONS = tuple(mode.name.lower() for mode in pyeasycontrols.HolidayMode)
 
 
 def catalog_range(variable: str) -> tuple[float, float]:
@@ -42,7 +41,7 @@ def catalog_range(variable: str) -> tuple[float, float]:
     a second copy of the device's ranges. A variable without a documented
     range is a catalog bug, raised here at import time.
     """
-    entry = get_variable(variable)
+    entry = pyeasycontrols.get_variable(variable)
     if entry.minimum is None or entry.maximum is None:
         msg = f"The variable catalog has no range for {variable}"
         raise ValueError(msg)

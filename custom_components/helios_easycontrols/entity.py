@@ -17,15 +17,14 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from pyeasycontrols.exceptions import EasyControlsError, ReadOnlyVariableError, ValueOutOfRangeError
-
+from ._lib import pyeasycontrols
 from .const import CONF_HOST, DOMAIN
 from .coordinator import HeliosCoordinator
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable
 
-    from pyeasycontrols import Snapshot
+    Snapshot = pyeasycontrols.Snapshot
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,7 +116,7 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
         """
         try:
             await action()
-        except ValueOutOfRangeError as err:
+        except pyeasycontrols.ValueOutOfRangeError as err:
             msg = (
                 f"The ventilation unit rejected the command: {err}. "
                 "Choose a value within the allowed range."
@@ -128,7 +127,7 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
                 translation_key="value_out_of_range",
                 translation_placeholders={"error": str(err)},
             ) from err
-        except ReadOnlyVariableError as err:
+        except pyeasycontrols.ReadOnlyVariableError as err:
             msg = (
                 f"The ventilation unit rejected the command: {err}. "
                 "This value cannot be changed from Home Assistant."
@@ -139,7 +138,7 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
                 translation_key="read_only",
                 translation_placeholders={"error": str(err)},
             ) from err
-        except EasyControlsError as err:
+        except pyeasycontrols.EasyControlsError as err:
             msg = (
                 f"The ventilation unit did not accept the command: {err}. "
                 "Check that it is reachable and try again."
@@ -155,7 +154,7 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
             return
         try:
             await self.coordinator.async_refresh_variables(refresh_variables)
-        except EasyControlsError as err:
+        except pyeasycontrols.EasyControlsError as err:
             msg = (
                 f"The command was accepted, but the new state could not be read back: {err}. "
                 "Check that the fan is reachable and look at the current state."

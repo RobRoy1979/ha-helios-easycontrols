@@ -17,10 +17,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from pyeasycontrols import EasyControlsClient, Snapshot
-from pyeasycontrols.exceptions import EasyControlsError
-from pyeasycontrols.protocol import DEFAULT_DATE_FORMAT, parse_date
-
+from ._lib import protocol, pyeasycontrols
 from .const import (
     CLOCK_DRIFT_THRESHOLD_MINUTES,
     CONF_SCAN_INTERVAL,
@@ -46,15 +43,13 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
 
-    from pyeasycontrols import DeviceInfo
-
     from . import HeliosConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
-    """Polls the fan and keeps the latest :class:`Snapshot` up to date."""
+class HeliosCoordinator(DataUpdateCoordinator[pyeasycontrols.Snapshot]):
+    """Polls the fan and keeps the latest :class:`pyeasycontrols.Snapshot` up to date."""
 
     config_entry: HeliosConfigEntry
 
@@ -62,8 +57,8 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         self,
         hass: HomeAssistant,
         entry: HeliosConfigEntry,
-        client: EasyControlsClient,
-        device_info: DeviceInfo,
+        client: pyeasycontrols.EasyControlsClient,
+        device_info: pyeasycontrols.DeviceInfo,
     ) -> None:
         """Set up the coordinator for one config entry."""
         super().__init__(
@@ -107,7 +102,7 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         """Read the slow variables every N-th cycle (1 = every cycle)."""
         return self._slow_every
 
-    async def _async_update_data(self) -> Snapshot:
+    async def _async_update_data(self) -> pyeasycontrols.Snapshot:
         """Read the fast variables (and every N-th cycle the slow ones)."""
         self._cycle += 1
         slow_read = False
@@ -133,11 +128,11 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
                 slow.update(fresh)
                 self._last_slow = slow
                 slow_read = True
-        except EasyControlsError as err:
+        except pyeasycontrols.EasyControlsError as err:
             self._was_unavailable = True
             await self._async_track_failure()
             raise UpdateFailed(str(err)) from err
-        snapshot = Snapshot.from_values({**slow, **values})
+        snapshot = pyeasycontrols.Snapshot.from_values({**slow, **values})
         await self._async_track_recovery()
         if slow_read:
             await self._async_check_clock(snapshot)
@@ -184,7 +179,7 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
                 self.hass, DOMAIN, unreachable_issue_id(self.config_entry.entry_id)
             )
 
-    async def _async_check_clock(self, snapshot: Snapshot) -> None:
+    async def _async_check_clock(self, snapshot: pyeasycontrols.Snapshot) -> None:
         """Compare the controller's clock with HA's and manage the issue.
 
         The date (``v00004``) is parsed in the controller's own format
@@ -204,13 +199,13 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         if raw_date is None or raw_time is None:
             return
         raw_format = raw.get("v00052")
-        date_format = DEFAULT_DATE_FORMAT
+        date_format = protocol.DEFAULT_DATE_FORMAT
         if raw_format is not None:
             try:
                 date_format = int(raw_format)
             except ValueError:
-                date_format = DEFAULT_DATE_FORMAT
-        day = parse_date(raw_date, date_format)
+                date_format = protocol.DEFAULT_DATE_FORMAT
+        day = protocol.parse_date(raw_date, date_format)
         moment: time | None = None
         try:
             moment = datetime.strptime(raw_time, "%H:%M:%S").time()  # noqa: DTZ007
@@ -322,4 +317,4 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         values = await self.client.read_many(list(names))
         merged: dict[str, str | None] = dict(self.data.raw) if self.data is not None else {}
         merged.update(values)
-        self.async_set_updated_data(Snapshot.from_values(merged))
+        self.async_set_updated_data(pyeasycontrols.Snapshot.from_values(merged))

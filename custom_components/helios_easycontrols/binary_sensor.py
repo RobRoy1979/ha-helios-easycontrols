@@ -23,7 +23,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from pyeasycontrols import Snapshot
+    from ._lib import pyeasycontrols
+
+    Snapshot = pyeasycontrols.Snapshot
 
     from . import HeliosConfigEntry
     from .coordinator import HeliosCoordinator
