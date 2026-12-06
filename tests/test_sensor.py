@@ -8,9 +8,12 @@ entities' states and the disabled entities' registry entries itself.
 
 from __future__ import annotations
 
+from typing import Any
+
 from custom_components.helios_easycontrols.const import CONF_SLOW_REFRESH_EVERY
 from custom_components.helios_easycontrols.coordinator import HeliosCoordinator
 from custom_components.helios_easycontrols.sensor import (
+    _active_bits,
     _heat_recovery_efficiency,
     _minutes_to_days,
     _minutes_to_hours,
@@ -32,7 +35,8 @@ from .test_init import _entry
 MAC = "00:00:5E:00:53:01"
 
 #: The sensor translation keys the fixture fan gets entities for (the three
-#: heater duct sensors answer ``-`` in the fixture, so they are not fitted).
+#: heater duct sensors and the external sensor slots answer ``-`` in the
+#: fixture, so none of them is fitted).
 EXPECTED_KEYS = frozenset(
     {
         "outdoor_temperature",
@@ -50,6 +54,10 @@ EXPECTED_KEYS = frozenset(
         "extract_fan_operating_time",
         "preheater_operating_time",
         "afterheater_operating_time",
+        "error_count",
+        "warning_count",
+        "info_count",
+        "holiday_program",
     }
 )
 
@@ -76,6 +84,15 @@ def _state(hass: HomeAssistant, entry_id: str, key: str) -> str | None:
     return None if state is None else state.state
 
 
+def _attributes(hass: HomeAssistant, entry_id: str, key: str) -> dict[str, Any]:
+    """Return the state attributes of one entity; the entity must exist."""
+    entity = _find(hass, entry_id, key)
+    assert entity is not None
+    state = hass.states.get(entity.entity_id)
+    assert state is not None
+    return state.attributes
+
+
 async def test_all_sensors_from_fixture(
     hass: HomeAssistant,
     fake_fan: FakeEasyControls,
@@ -88,7 +105,11 @@ async def test_all_sensors_from_fixture(
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
 
-    entities = er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+    entities = [
+        entity
+        for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+        if entity.domain == "sensor"
+    ]
     assert {entity.unique_id for entity in entities} == {f"{MAC}_{key}" for key in EXPECTED_KEYS}
     enabled = 0
     for entity in entities:
@@ -102,7 +123,7 @@ async def test_all_sensors_from_fixture(
             # them; snapshot their registry entry instead of a state.
             assert entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION
             assert entity == snapshot(name=f"{entity.entity_id}-entry")
-    assert enabled == 13
+    assert enabled == 17
 
     # The fixture's values, with the unit conversions of the description.
     assert _state(hass, entry.entry_id, "outdoor_temperature") == "0.2"
@@ -283,3 +304,158 @@ async def test_entities_unavailable_and_recover(
     await hass.async_block_till_done()
     assert _state(hass, entry.entry_id, "outdoor_temperature") == "0.2"
     assert _state(hass, entry.entry_id, "fan_speed") == "60"
+
+
+async def test_no_external_sensors_without_fitted_slots(
+    hass: HomeAssistant, fake_fan: FakeEasyControls
+) -> None:
+    """The fixture fan has no fitted external sensors, so none get entities."""
+    entry = _entry(hass, fake_fan)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    for key in (
+        "external_humidity_1",
+        "external_humidity_8",
+        "external_temperature_1",
+        "external_co2_1",
+        "external_voc_1",
+    ):
+        assert _find(hass, entry.entry_id, key) is None
+
+
+async def test_external_sensors_use_the_controller_name(hass: HomeAssistant) -> None:
+    """An FTF sensor with a stored name gets two distinct entity names.
+
+    The FTF name of a slot names its humidity and temperature sensors;
+    without the creation-time choice both would share one name and collide
+    on entity id. A slot without a stored name keeps the translated
+    slot-number name.
+    """
+    fan = FakeEasyControls(
+        {
+            "v00000": "KWL EC 300W R",
+            "v00111": "45",
+            "v00112": "50",
+            "v00119": "21.5",
+            "v01071": "Living room",
+        }
+    )
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+
+        humidity = _find(hass, entry.entry_id, "external_humidity_1")
+        assert humidity is not None
+        state = hass.states.get(humidity.entity_id)
+        assert state is not None
+        # The external sensors report floats, like the heater sensors.
+        assert state.state == "45.0"
+        assert state.attributes["unit_of_measurement"] == "%"
+        # The stored name fills the {name} placeholder of the named
+        # translation key, kind by kind.
+        assert state.attributes["friendly_name"].endswith("Living room humidity")
+
+        # The FTF name of a slot also names its temperature sensor, with
+        # its own kind suffix - the two names (and entity ids) differ.
+        temperature = _find(hass, entry.entry_id, "external_temperature_1")
+        assert temperature is not None
+        assert temperature.entity_id != humidity.entity_id
+        state = hass.states.get(temperature.entity_id)
+        assert state is not None
+        assert state.state == "21.5"
+        assert state.attributes["friendly_name"].endswith("Living room temperature")
+
+        # Slot 2 has no stored name (v01072 answers "-"): the translated
+        # fallback name with the slot number is used instead.
+        unnamed = _find(hass, entry.entry_id, "external_humidity_2")
+        assert unnamed is not None
+        state = hass.states.get(unnamed.entity_id)
+        assert state is not None
+        assert state.state == "50.0"
+        assert state.attributes["friendly_name"].endswith("External humidity sensor 2")
+
+
+async def test_fault_count_sensors_and_bit_strings(
+    hass: HomeAssistant, fake_fan: FakeEasyControls
+) -> None:
+    """The count sensors expose the set-bit indices as an attribute.
+
+    The bit strings are read only while their count is non-zero: the
+    fixture has one info (v01305 is read) but no errors and no warnings
+    (v01303 and v01304 are never requested).
+    """
+    entry = _entry(hass, fake_fan)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+
+    assert _state(hass, entry.entry_id, "error_count") == "0"
+    assert _state(hass, entry.entry_id, "warning_count") == "0"
+    assert _state(hass, entry.entry_id, "info_count") == "1"
+    assert _attributes(hass, entry.entry_id, "error_count")["active_bits"] == []
+    assert _attributes(hass, entry.entry_id, "warning_count")["active_bits"] == []
+    # The fixture's v01305 is "00000001": bit 0 is the rightmost character.
+    assert _attributes(hass, entry.entry_id, "info_count")["active_bits"] == [0]
+
+    assert "v01305" in fake_fan.read_commands
+    assert "v01303" not in fake_fan.read_commands
+    assert "v01304" not in fake_fan.read_commands
+
+
+async def test_error_bit_string_read_when_count_nonzero(hass: HomeAssistant) -> None:
+    """A non-zero error count makes the coordinator read the error bit string."""
+    fan = FakeEasyControls(
+        {"v00000": "KWL EC 300W R", "v01300": "2", "v01303": "00000000000000000000000000000011"}
+    )
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert _state(hass, entry.entry_id, "error_count") == "2"
+        # Bits are indexed from the right: the two rightmost characters of
+        # the 32-character string are bits 0 and 1.
+        assert _attributes(hass, entry.entry_id, "error_count")["active_bits"] == [0, 1]
+        assert "v01303" in fan.read_commands
+
+
+def test_active_bits_are_indexed_from_the_right() -> None:
+    """Bit 0 of the bit-string is its rightmost character.
+
+    The recorded device values pair the integer bit field v01125 = 1 with
+    the bit string v01305 = 00000001, so the string must be indexed from
+    the right; the results are sorted ascending.
+    """
+    snapshot = Snapshot.from_values({"v01302": "1", "v01305": "00000001"})
+    assert _active_bits(snapshot, "v01302", "v01305") == [0]
+    snapshot = Snapshot.from_values({"v01302": "1", "v01305": "10000000"})
+    assert _active_bits(snapshot, "v01302", "v01305") == [7]
+    snapshot = Snapshot.from_values({"v01302": "3", "v01305": "10010001"})
+    assert _active_bits(snapshot, "v01302", "v01305") == [0, 4, 7]
+    # A zero count means no set bits (the coordinator skips the read then).
+    snapshot = Snapshot.from_values({"v01302": "0", "v01305": "00000001"})
+    assert _active_bits(snapshot, "v01302", "v01305") == []
+
+
+async def test_holiday_program_enum_states(hass: HomeAssistant, fake_fan: FakeEasyControls) -> None:
+    """The holiday program sensor reports the enum state of v00601."""
+    entry = _entry(hass, fake_fan)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    coordinator: HeliosCoordinator = entry.runtime_data
+    # The fixture runs no holiday program (v00601 = 0).
+    assert _state(hass, entry.entry_id, "holiday_program") == "off"
+
+    fake_fan.values["v00601"] = "1"
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, entry.entry_id, "holiday_program") == "interval"
+
+    fake_fan.values["v00601"] = "2"
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, entry.entry_id, "holiday_program") == "constant"

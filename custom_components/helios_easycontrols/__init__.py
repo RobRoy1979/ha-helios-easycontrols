@@ -28,7 +28,7 @@ type HeliosConfigEntry = ConfigEntry[HeliosCoordinator]
 
 # More entity platforms (fan, switch, ...) are added in the later steps of
 # phase 2.
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> bool:

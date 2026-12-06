@@ -116,6 +116,58 @@
       },
       "afterheater_operating_time": {
         "name": "After-heater operating time"
+      },
+      "error_count": {
+        "name": "Error count"
+      },
+      "warning_count": {
+        "name": "Warning count"
+      },
+      "info_count": {
+        "name": "Info count"
+      },
+      "holiday_program": {
+        "name": "Holiday program",
+        "state": {
+          "off": "Off",
+          "interval": "Interval",
+          "constant": "Constant"
+        }
+      },
+      "external_humidity": {
+        "name": "External humidity sensor {slot}"
+      },
+      "external_temperature": {
+        "name": "External temperature sensor {slot}"
+      },
+      "external_co2": {
+        "name": "External CO2 sensor {slot}"
+      },
+      "external_voc": {
+        "name": "External VOC sensor {slot}"
+      },
+      "external_humidity_named": {
+        "name": "{name} humidity"
+      },
+      "external_temperature_named": {
+        "name": "{name} temperature"
+      },
+      "external_co2_named": {
+        "name": "{name} CO2"
+      },
+      "external_voc_named": {
+        "name": "{name} VOC"
+      }
+    },
+    "binary_sensor": {
+      "error": {
+        "name": "Error"
+      },
+      "warning": {
+        "name": "Warning"
+      },
+      "filter_change_due": {
+        "name": "Filter change due"
       }
     }
   }

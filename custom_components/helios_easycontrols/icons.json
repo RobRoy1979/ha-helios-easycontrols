@@ -1,0 +1,65 @@
+{
+  "entity": {
+    "sensor": {
+      "fan_speed": {
+        "default": "mdi:fan"
+      },
+      "supply_fan_speed": {
+        "default": "mdi:fan"
+      },
+      "extract_fan_speed": {
+        "default": "mdi:fan"
+      },
+      "heat_recovery_efficiency": {
+        "default": "mdi:heat-pump"
+      },
+      "party_remaining": {
+        "default": "mdi:party-popper"
+      },
+      "quiet_remaining": {
+        "default": "mdi:sleep"
+      },
+      "filter_remaining": {
+        "default": "mdi:filter"
+      },
+      "supply_fan_operating_time": {
+        "default": "mdi:timer-outline"
+      },
+      "extract_fan_operating_time": {
+        "default": "mdi:timer-outline"
+      },
+      "preheater_operating_time": {
+        "default": "mdi:timer-outline"
+      },
+      "afterheater_operating_time": {
+        "default": "mdi:timer-outline"
+      },
+      "error_count": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "warning_count": {
+        "default": "mdi:alert-outline"
+      },
+      "info_count": {
+        "default": "mdi:information-outline"
+      },
+      "holiday_program": {
+        "default": "mdi:beach"
+      },
+      "external_voc": {
+        "default": "mdi:air-filter"
+      }
+    },
+    "binary_sensor": {
+      "error": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "warning": {
+        "default": "mdi:alert-outline"
+      },
+      "filter_change_due": {
+        "default": "mdi:filter-alert"
+      }
+    }
+  }
+}

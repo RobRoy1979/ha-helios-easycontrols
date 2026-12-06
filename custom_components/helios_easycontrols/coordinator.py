@@ -27,6 +27,7 @@ from .const import (
     EXTERNAL_SENSOR_NAME_VARIABLES,
     EXTERNAL_SENSOR_VALUES,
     FAST_VARIABLES,
+    FAULT_BITSTRINGS,
     OPTIONAL_HEATER_SENSORS,
     OPTIONAL_SENSOR_VARIABLES,
     SLOW_REFRESH_CYCLES,
@@ -34,7 +35,7 @@ from .const import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
     from homeassistant.core import HomeAssistant
 
@@ -83,6 +84,11 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         self._cycle += 1
         try:
             values = await self.client.read_many(self._fast_cycle_variables())
+            # The fault bit-strings cost ~250 ms each; a zero count means
+            # no set bits, so they are read only while their count is set.
+            bit_strings = self._bitstring_variables(values)
+            if bit_strings:
+                values.update(await self.client.read_many(bit_strings))
             slow = dict(self._last_slow)
             if (self._cycle - 1) % self._slow_every == 0:
                 fresh = await self.client.read_many(self._slow_cycle_variables())
@@ -139,6 +145,27 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
             *SLOW_VARIABLES,
             *(name for name in EXTERNAL_SENSOR_NAME_VARIABLES if name in present_names),
         ]
+
+    def _bitstring_variables(self, values: Mapping[str, str | None]) -> list[str]:
+        """Return the fault bit-string variables whose count is non-zero.
+
+        A zero count means no set bits, so the ~250 ms bit-string read is
+        skipped; a missing or unparseable count also skips it (the count
+        sensor reports the bits as unknown then).
+        """
+        result = []
+        for count_name, bitstring_name in FAULT_BITSTRINGS.items():
+            raw = values.get(count_name)
+            if raw is None or raw == "-":
+                continue
+            try:
+                active = int(float(raw)) > 0
+            except ValueError:
+                _LOGGER.warning("Fault count %s has an unparseable value: %r", count_name, raw)
+                continue
+            if active:
+                result.append(bitstring_name)
+        return result
 
     async def async_refresh_variables(self, names: Iterable[str]) -> None:
         """Re-read only ``names`` and push an updated snapshot.

@@ -116,6 +116,58 @@
       },
       "afterheater_operating_time": {
         "name": "Utófűtő üzemideje"
+      },
+      "error_count": {
+        "name": "Hibák száma"
+      },
+      "warning_count": {
+        "name": "Figyelmeztetések száma"
+      },
+      "info_count": {
+        "name": "Információs üzenetek száma"
+      },
+      "holiday_program": {
+        "name": "Szabadságprogram",
+        "state": {
+          "off": "Ki",
+          "interval": "Szakaszos",
+          "constant": "Folyamatos"
+        }
+      },
+      "external_humidity": {
+        "name": "Külső páratartalom-érzékelő {slot}"
+      },
+      "external_temperature": {
+        "name": "Külső hőmérséklet-érzékelő {slot}"
+      },
+      "external_co2": {
+        "name": "Külső CO2-érzékelő {slot}"
+      },
+      "external_voc": {
+        "name": "Külső VOC-érzékelő {slot}"
+      },
+      "external_humidity_named": {
+        "name": "{name} páratartalom"
+      },
+      "external_temperature_named": {
+        "name": "{name} hőmérséklet"
+      },
+      "external_co2_named": {
+        "name": "{name} CO2"
+      },
+      "external_voc_named": {
+        "name": "{name} VOC"
+      }
+    },
+    "binary_sensor": {
+      "error": {
+        "name": "Hiba"
+      },
+      "warning": {
+        "name": "Figyelmeztetés"
+      },
+      "filter_change_due": {
+        "name": "Szűrőcsere esedékes"
       }
     }
   }

@@ -38,6 +38,22 @@
     'unit_of_measurement': <UnitOfTime.HOURS: 'h'>,
   })
 # ---
+# name: test_all_sensors_from_fixture[sensor.mock_title_error_count-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'active_bits': list([
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Mock Title Error count',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.mock_title_error_count',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '0',
+  })
+# ---
 # name: test_all_sensors_from_fixture[sensor.mock_title_exhaust_air_temperature-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
@@ -129,6 +145,42 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '80.2',
+  })
+# ---
+# name: test_all_sensors_from_fixture[sensor.mock_title_holiday_program-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Mock Title Holiday program',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'interval',
+        'constant',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.mock_title_holiday_program',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_all_sensors_from_fixture[sensor.mock_title_info_count-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'active_bits': list([
+        0,
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Mock Title Info count',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.mock_title_info_count',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '1',
   })
 # ---
 # name: test_all_sensors_from_fixture[sensor.mock_title_outdoor_air_temperature-state]
@@ -279,5 +331,21 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '0.0',
+  })
+# ---
+# name: test_all_sensors_from_fixture[sensor.mock_title_warning_count-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'active_bits': list([
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Mock Title Warning count',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.mock_title_warning_count',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '0',
   })
 # ---

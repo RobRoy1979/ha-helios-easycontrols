@@ -88,6 +88,15 @@ EXTERNAL_SENSOR_NAME_BY_VALUE: dict[str, str] = {
 #: All optional sensors whose presence is probed on the first refresh.
 OPTIONAL_SENSOR_VARIABLES = (*OPTIONAL_HEATER_SENSORS, *EXTERNAL_SENSOR_VALUES)
 
+#: Fault/warning/info bit-string variables, keyed by their count variable.
+#: A zero count means no set bits, so the coordinator reads the bit string
+#: in the same cycle only while its count is non-zero (~250 ms per read).
+FAULT_BITSTRINGS: dict[str, str] = {
+    "v01300": "v01303",  # errors: 32-character 0/1 string
+    "v01301": "v01304",  # warnings: 8-character 0/1 string
+    "v01302": "v01305",  # infos: 8-character 0/1 string
+}
+
 #: Variables read on every coordinator cycle (spec chapter 5, coordinator):
 #: operating mode, stage, percent, minimum stage, party/quiet state and
 #: remaining time, holiday program, fault counts, temperatures and the fan
