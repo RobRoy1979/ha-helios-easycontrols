@@ -138,7 +138,7 @@ gives the range 0…2; treat 0/1/2 as authoritative until verified otherwise.
 | v01035 | RW | 5 | Bypass: room temperature (°C) | 10…40 | `22` |
 | v01036 | RW | 5 | Bypass: minimum outdoor temperature (°C) | 5…20 | `17` |
 | v01037 | RW | 5 | Bypass: hysteresis (°C, undocumented label) | 3…10 | `4` |
-| v01031 | RW | 5 | Filter change (0 no, 1 yes) — semantics not verified | 0/1 | `0` |
+| v01031 | RW | 5 | Filter change flag (0 no, 1 yes) — not the filter notice: it stayed `0` while the web UI showed the filter-change info (see Faults and status) | 0/1 | `0` |
 | v01032 | RW | 5 | Filter change interval (months) | 0…12 | `6` |
 | v01033 | R | 9 | Filter remaining time (minutes) | | `0` |
 
@@ -169,9 +169,82 @@ gives the range 0…2; treat 0/1/2 as authoritative until verified otherwise.
 | v01306 | 20 | Status flags as 32-character string | `00001100000000000000000010000001` |
 | v02015 | 5 (W) | Write 1 to clear the last error | |
 
-The manufacturer refers to a "coding" table for the meaning of the individual bits, but
-that table is not published. Do not invent bit meanings: expose counts, the raw strings
-and the indices of the set bits.
+The meaning of the individual bits is not in the Modbus documentation, but the
+controller's own web interface ships it: the status page decodes `v01303`, `v01304` and
+`v01305` with the text table `data/err_<lang>.xml` served by the controller (read from
+firmware 2.26 on 2026-12-06). The web interface reverses the string and numbers the set
+bits from 1, so the **rightmost character is bit 0** (web UI number 1), matching the
+integer fields (`v01125 = 1` ↔ `v01305 = 00000001`). The meanings below are paraphrased
+from that table; `—` marks an unused bit. On the recorded fan `v01305 = 00000001` and the
+web UI showed "Infos: 1 – Filter change" while `v01033 = 0` and `v01031 = 0`: the filter
+notice follows the remaining filter time, not `v01031`.
+
+**Errors (v01303, 32 bits)**
+
+| Bit (`active_bits`) | Web UI no. | Meaning |
+|---|---|---|
+| 0 | 1 | Supply air fan speed error (outdoor air side) |
+| 1 | 2 | Extract air fan speed error |
+| 2 | 3 | — |
+| 3 | 4 | SD card error while writing the EEPROM data (flash ring buffer full) |
+| 4 | 5 | Bus over-current |
+| 5 | 6 | — |
+| 6 | 7 | Base unit: zero-crossing error of the pre-heater (VHZ) |
+| 7 | 8 | Extension module (VHZ): zero-crossing error |
+| 8 | 9 | Extension module (NHZ): zero-crossing error |
+| 9 | 10 | Base unit: T1 outdoor air sensor missing or cable break |
+| 10 | 11 | Base unit: T2 supply air sensor missing or cable break |
+| 11 | 12 | Base unit: T3 extract air sensor missing or cable break |
+| 12 | 13 | Base unit: T4 exhaust air sensor missing or cable break |
+| 13 | 14 | Base unit: T1 outdoor air sensor short circuit |
+| 14 | 15 | Base unit: T2 supply air sensor short circuit |
+| 15 | 16 | Base unit: T3 extract air sensor short circuit |
+| 16 | 17 | Base unit: T4 exhaust air sensor short circuit |
+| 17 | 18 | Extension module configured as VHZ but missing or failed |
+| 18 | 19 | Extension module configured as NHZ but missing or failed |
+| 19 | 20 | Extension module (VHZ): T5 duct sensor (outdoor air) missing or cable break |
+| 20 | 21 | Extension module (NHZ): T6 duct sensor (supply air) missing or cable break |
+| 21 | 22 | Extension module (NHZ): T7 sensor (hot-water return) missing or cable break |
+| 22 | 23 | Extension module (VHZ): T5 duct sensor (outdoor air) short circuit |
+| 23 | 24 | Extension module (NHZ): T6 duct sensor (supply air) short circuit |
+| 24 | 25 | Extension module (NHZ): T7 sensor (hot-water return) short circuit |
+| 25 | 26 | Extension module (VHZ): automatic safety limiter |
+| 26 | 27 | Extension module (VHZ): manual safety limiter |
+| 27 | 28 | Extension module (NHZ): automatic safety limiter |
+| 28 | 29 | Extension module (NHZ): manual safety limiter |
+| 29 | 30 | Extension module (NHZ): frost protection, hot-water return too cold |
+| 30 | 31 | Extension module (NHZ): frost protection, hot-water supply air too cold |
+| 31 | 32 | Base unit: frost protection, external hot-water register supply air below 5 °C |
+
+**Warnings (v01304, 8 bits)**
+
+| Bit (`active_bits`) | Web UI no. | Meaning |
+|---|---|---|
+| 0 | 1 | Internal humidity sensor missing or not sending data |
+| 1 | 2 | — |
+| 2 | 3 | — |
+| 3 | 4 | — |
+| 4 | 5 | — |
+| 5 | 6 | — |
+| 6 | 7 | — |
+| 7 | 8 | — |
+
+**Infos (v01305, 8 bits)**
+
+| Bit (`active_bits`) | Web UI no. | Meaning |
+|---|---|---|
+| 0 | 1 | Filter change |
+| 1 | 2 | Frost protection of the heat exchanger |
+| 2 | 3 | — |
+| 3 | 4 | Bus component lost |
+| 4 | 5 | — |
+| 5 | 6 | — |
+| 6 | 7 | — |
+| 7 | 8 | — |
+
+`v01306` (status flags) is used by the web interface only to switch page panels
+(commissioning not done, external contact, party/quiet state and so on); its bits are not
+listed there in a readable form and are not exposed by the integration.
 
 ### Never write from the integration
 
