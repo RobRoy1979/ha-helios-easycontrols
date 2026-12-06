@@ -79,6 +79,16 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         self._last_slow: dict[str, str | None] = {}
         self._was_unavailable = False
 
+    @property
+    def cycle_count(self) -> int:
+        """Number of update cycles run since the entry was loaded."""
+        return self._cycle
+
+    @property
+    def slow_refresh_every(self) -> int:
+        """Read the slow variables every N-th cycle (1 = every cycle)."""
+        return self._slow_every
+
     async def _async_update_data(self) -> Snapshot:
         """Read the fast variables (and every N-th cycle the slow ones)."""
         self._cycle += 1

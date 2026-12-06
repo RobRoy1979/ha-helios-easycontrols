@@ -24,10 +24,10 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_PARTS_PER_MILLION,
     PERCENTAGE,
     REVOLUTIONS_PER_MINUTE,
     EntityCategory,
+    UnitOfRatio,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -239,8 +239,8 @@ def _external_sensor_descriptions() -> tuple[HeliosSensorEntityDescription, ...]
             SensorDeviceClass.TEMPERATURE,
             UnitOfTemperature.CELSIUS,
         ),
-        ("co2", EXTERNAL_CO2_SENSORS, SensorDeviceClass.CO2, CONCENTRATION_PARTS_PER_MILLION),
-        ("voc", EXTERNAL_VOC_SENSORS, None, CONCENTRATION_PARTS_PER_MILLION),
+        ("co2", EXTERNAL_CO2_SENSORS, SensorDeviceClass.CO2, UnitOfRatio.PARTS_PER_MILLION),
+        ("voc", EXTERNAL_VOC_SENSORS, None, UnitOfRatio.PARTS_PER_MILLION),
     )
     descriptions = []
     for kind, slots, device_class, unit in kinds:

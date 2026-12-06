@@ -1,0 +1,126 @@
+# Integration Quality Scale status of the Helios easyControls integration.
+#
+# The rule list follows the Home Assistant Integration Quality Scale of HA
+# 2026.10 (the tiers and the rule names of the shipped components). Every
+# rule is `done`, `todo` (with the phase that will do it) or `exempt` (with
+# the reason it does not apply to this integration).
+rules:
+  # Bronze
+  action-setup:
+    status: todo
+    comment: Phase 3 registers the start_party, start_quiet and set_holiday services.
+  appropriate-polling: done
+  brands:
+    status: todo
+    comment: >-
+      Phase 4 (release) contributes a logo to the home-assistant/brands
+      repository; a custom integration cannot ship its own brand.
+  common-modules: done
+  config-flow-test-coverage: done
+  config-flow: done
+  dependency-transparency: done
+  docs-actions:
+    status: todo
+    comment: Phase 4 documents the services of phase 3 in the README.
+  docs-conditions:
+    status: exempt
+    comment: This integration registers no conditions.
+  docs-high-level-description:
+    status: todo
+    comment: Phase 4 writes the README.
+  docs-installation-instructions:
+    status: todo
+    comment: Phase 4 writes the README (HACS and manual installation).
+  docs-removal-instructions:
+    status: todo
+    comment: Phase 4 writes the README (removing the integration and its entry).
+  docs-triggers:
+    status: exempt
+    comment: This integration registers no triggers.
+  entity-event-setup:
+    status: exempt
+    comment: The integration does not fire any custom events.
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: todo
+    comment: Phase 3 raises ServiceValidationError from the services.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: Phase 4 documents the options flow in the README.
+  docs-installation-parameters:
+    status: todo
+    comment: Phase 4 documents the host and port in the README.
+  entity-unavailable: done
+  integration-owner:
+    status: todo
+    comment: >-
+      Phase 4 fills the manifest's codeowners when the repository is
+      published.
+  log-when-unavailable: done
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: Modbus-TCP needs no credentials, so there is nothing to re-authenticate.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info: done
+  discovery: done
+  docs-data-update:
+    status: todo
+    comment: Phase 4 documents the fast/slow refresh cadence in the README.
+  docs-examples:
+    status: todo
+    comment: Phase 4 writes the README examples.
+  docs-known-limitations:
+    status: todo
+    comment: Phase 4 writes the known limitations of the README.
+  docs-supported-devices:
+    status: todo
+    comment: Phase 4 lists the supported fans in the README.
+  docs-supported-functions:
+    status: todo
+    comment: Phase 4 writes the entity table of the README.
+  docs-troubleshooting:
+    status: todo
+    comment: Phase 4 writes the troubleshooting section of the README.
+  docs-use-cases:
+    status: todo
+    comment: Phase 4 writes the use cases of the README.
+  dynamic-devices:
+    status: exempt
+    comment: One device per config entry; no devices are created or removed at runtime.
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default: done
+  entity-translations:
+    status: todo
+    comment: Phase 3 adds the control entities (fan, select, switch, number, button).
+  exception-translations:
+    status: todo
+    comment: Phase 3 translates the service validation errors.
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues:
+    status: todo
+    comment: Phase 3 adds the clock drift and the long connection failure issues.
+  stale-devices:
+    status: exempt
+    comment: No device is created dynamically, so none can go stale.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: The integration talks Modbus-TCP and never uses an HTTP session.
+  strict-typing: done
