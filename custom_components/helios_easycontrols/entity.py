@@ -10,11 +10,22 @@ the configured host is used as the identity instead.
 
 from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING
+
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from pyeasycontrols.exceptions import EasyControlsError, ReadOnlyVariableError, ValueOutOfRangeError
+
 from .const import CONF_HOST, DOMAIN
 from .coordinator import HeliosCoordinator
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable, Iterable
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
@@ -32,6 +43,70 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
         super().__init__(coordinator)
         self._attr_translation_key = key
         self._attr_unique_id = f"{_identity(coordinator)}_{key}"
+
+    async def _async_execute(
+        self, action: Callable[[], Awaitable[None]], refresh: Iterable[str]
+    ) -> None:
+        """Run a library write and re-read the affected variables.
+
+        The action performs the Modbus write through the client; after it
+        succeeded, ``refresh`` is re-read so the entity shows the new value
+        without waiting for the next coordinator cycle. Library errors are
+        mapped to translated Home Assistant errors: a value the fan refuses
+        is a :class:`ServiceValidationError` (the caller can fix the input),
+        anything else is a :class:`HomeAssistantError` with the library
+        message as the ``{error}`` placeholder. A failed refresh after a
+        successful write also raises ``HomeAssistantError``: the command
+        went out, but the state could not be read back.
+        """
+        try:
+            await action()
+        except ValueOutOfRangeError as err:
+            msg = (
+                f"The ventilation unit rejected the command: {err}. "
+                "Choose a value within the allowed range."
+            )
+            raise ServiceValidationError(
+                msg,
+                translation_domain=DOMAIN,
+                translation_key="value_out_of_range",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        except ReadOnlyVariableError as err:
+            msg = (
+                f"The ventilation unit rejected the command: {err}. "
+                "This value cannot be changed from Home Assistant."
+            )
+            raise ServiceValidationError(
+                msg,
+                translation_domain=DOMAIN,
+                translation_key="read_only",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        except EasyControlsError as err:
+            msg = (
+                f"The ventilation unit did not accept the command: {err}. "
+                "Check that it is reachable and try again."
+            )
+            raise HomeAssistantError(
+                msg,
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        try:
+            await self.coordinator.async_refresh_variables(refresh)
+        except EasyControlsError as err:
+            msg = (
+                f"The command was accepted, but the new state could not be read back: {err}. "
+                "Check that the fan is reachable and look at the current state."
+            )
+            raise HomeAssistantError(
+                msg,
+                translation_domain=DOMAIN,
+                translation_key="refresh_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
 
     @property
     def device_info(self) -> DeviceInfo:

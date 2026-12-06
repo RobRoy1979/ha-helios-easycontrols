@@ -61,7 +61,47 @@
       }
     }
   },
+  "exceptions": {
+    "value_out_of_range": {
+      "message": "A szellőztető elutasította a parancsot: {error}. Válassz értéket a megengedett tartományból."
+    },
+    "read_only": {
+      "message": "A szellőztető elutasította a parancsot: {error}. Ez az érték a Home Assistantből nem módosítható."
+    },
+    "command_failed": {
+      "message": "A szellőztető nem fogadta el a parancsot: {error}. Ellenőrizd, hogy elérhető-e, és próbáld újra."
+    },
+    "refresh_failed": {
+      "message": "A szellőztető fogadta a parancsot, de az új állapotot nem sikerült visszaolvasni: {error}. Ellenőrizd, hogy a szellőztető elérhető-e, és nézd meg az aktuális állapotát."
+    },
+    "turn_off_not_allowed": {
+      "message": "A szellőztető legkisebb fokozata {minimum}, ezért nem kapcsolható ki. Állítsd 0-ra a legkisebb fokozatot az easyControls webes felületén, vagy válassz fokozatot."
+    }
+  },
   "entity": {
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Automatikus",
+              "manual": "Kézi",
+              "party": "Party",
+              "quiet": "Csendes"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "operating_mode": {
+        "name": "Üzemmód",
+        "state": {
+          "auto": "Automatikus",
+          "manual": "Kézi"
+        }
+      }
+    },
     "sensor": {
       "outdoor_temperature": {
         "name": "Külső levegő hőmérséklete"

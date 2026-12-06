@@ -149,3 +149,24 @@ SLOW_VARIABLES = (
     "v01105",  # pre-heater operating time
     "v01106",  # after-heater operating time
 )
+
+#: Variables re-read right after a fan write (targeted refresh, no full
+#: coordinator cycle): operating mode, stage, percent, minimum stage and
+#: the party/quiet state and remaining times the fan entity derives from.
+FAN_VARIABLES = (
+    "v00101",  # operating mode
+    "v00102",  # fan stage
+    "v00103",  # fan percent
+    "v00020",  # minimum fan stage
+    "v00093",  # party remaining
+    "v00094",  # party on/off
+    "v00098",  # quiet remaining
+    "v00099",  # quiet on/off
+)
+
+#: Variables re-read after the operating mode select write: the mode itself
+#: and the fan stage (the controller may pick a stage when leaving manual).
+OPERATING_MODE_VARIABLES = (
+    "v00101",  # operating mode
+    "v00102",  # fan stage
+)

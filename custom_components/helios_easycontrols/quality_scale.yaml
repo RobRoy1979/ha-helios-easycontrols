@@ -103,12 +103,8 @@ rules:
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default: done
-  entity-translations:
-    status: todo
-    comment: Phase 3 adds the control entities (fan, select, switch, number, button).
-  exception-translations:
-    status: todo
-    comment: Phase 3 translates the service validation errors.
+  entity-translations: done
+  exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
   repair-issues:

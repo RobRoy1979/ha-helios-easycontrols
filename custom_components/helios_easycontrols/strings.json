@@ -61,7 +61,47 @@
       }
     }
   },
+  "exceptions": {
+    "value_out_of_range": {
+      "message": "The ventilation unit rejected the command: {error}. Choose a value within the allowed range."
+    },
+    "read_only": {
+      "message": "The ventilation unit rejected the command: {error}. This value cannot be changed from Home Assistant."
+    },
+    "command_failed": {
+      "message": "The ventilation unit did not accept the command: {error}. Check that it is reachable and try again."
+    },
+    "refresh_failed": {
+      "message": "The command was accepted, but the new state could not be read back: {error}. Check that the fan is reachable and look at the current state."
+    },
+    "turn_off_not_allowed": {
+      "message": "The ventilation unit's minimum fan stage is {minimum}, so it cannot be switched off. Lower the minimum fan stage on the easyControls web interface, or choose a fan speed."
+    }
+  },
   "entity": {
+    "fan": {
+      "ventilation": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Automatic",
+              "manual": "Manual",
+              "party": "Party mode",
+              "quiet": "Quiet mode"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "operating_mode": {
+        "name": "Operating mode",
+        "state": {
+          "auto": "Automatic",
+          "manual": "Manual"
+        }
+      }
+    },
     "sensor": {
       "outdoor_temperature": {
         "name": "Outdoor air temperature"
