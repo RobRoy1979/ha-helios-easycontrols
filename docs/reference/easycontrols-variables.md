@@ -47,12 +47,19 @@ this many). "Ex." = example value read from the test device.
 | v00003 | RW | 5 | UI language | `de`,`en`,`fr`,`sl`,`hu`… | `hu` |
 | v00004 | RW | 9 | Date | read: per v00052 format; write only `dd.mm.yy` | `2026.12.04` |
 | v00005 | RW | 9 | Time | `hh:mm:ss` | `15:49:58` |
-| v00006 | RW | 5 | Daylight saving | 0 = winter, 1 = summer | `1` |
+| v00006 | RW | 5 | Automatic summer/winter time changeover (not the current season, see below) | 0 off, 1 on | `1` |
 | v00051 | RW | 6 | Time zone offset from GMT | -12…14 | `1` |
 | v00052 | RW | 5 | Date format | 0 `dd.mm.yy`, 1 `mm.dd.yyyy`, 2 `yyyy.mm.dd` | `2` |
 | v00303 | RW | 12 | Serial number | text — **never write** | |
 | v00304 | RW | 11 | Production code | text — **never write** | |
 | v01101 | R | 7 | Software version | `xx.xx` | `2.26` |
+
+`v00006` is **not** "summer time now": on the recorded fan it reads `1` in December
+while `v00005` shows the correct winter (CET) wall-clock time and `v00051 = 1`. The
+controller's web interface (system page, firmware 2.26) shows it as the checkbox
+"Sommer / Winterzeit", i.e. whether the controller switches between summer and winter
+time by itself. A clock sync must write only `v00004` and `v00005` (the local wall-clock
+time) and leave `v00006` as the user set it.
 
 ### Operation
 
