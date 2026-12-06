@@ -60,5 +60,63 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "outdoor_temperature": {
+        "name": "Külső levegő hőmérséklete"
+      },
+      "supply_air_temperature": {
+        "name": "Befújt levegő hőmérséklete"
+      },
+      "exhaust_air_temperature": {
+        "name": "Kifújt levegő hőmérséklete"
+      },
+      "extract_air_temperature": {
+        "name": "Elszívott levegő hőmérséklete"
+      },
+      "preheater_temperature": {
+        "name": "Előfűtő légcsatorna-hőmérséklete (T5)"
+      },
+      "afterheater_temperature": {
+        "name": "Utófűtő légcsatorna-hőmérséklete (T6)"
+      },
+      "afterheater_return_temperature": {
+        "name": "Utófűtő visszatérő hőmérséklete (T7)"
+      },
+      "fan_speed": {
+        "name": "Ventilátorteljesítmény"
+      },
+      "supply_fan_speed": {
+        "name": "Befúvó ventilátor fordulatszáma"
+      },
+      "extract_fan_speed": {
+        "name": "Elszívó ventilátor fordulatszáma"
+      },
+      "heat_recovery_efficiency": {
+        "name": "Hővisszanyerés hatásfoka"
+      },
+      "party_remaining": {
+        "name": "Party üzemmódból hátralévő idő"
+      },
+      "quiet_remaining": {
+        "name": "Csendes üzemmódból hátralévő idő"
+      },
+      "filter_remaining": {
+        "name": "Szűrőcseréig hátralévő idő"
+      },
+      "supply_fan_operating_time": {
+        "name": "Befúvó ventilátor üzemideje"
+      },
+      "extract_fan_operating_time": {
+        "name": "Elszívó ventilátor üzemideje"
+      },
+      "preheater_operating_time": {
+        "name": "Előfűtő üzemideje"
+      },
+      "afterheater_operating_time": {
+        "name": "Utófűtő üzemideje"
+      }
+    }
   }
 }

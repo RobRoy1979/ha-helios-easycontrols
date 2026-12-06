@@ -60,5 +60,63 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "outdoor_temperature": {
+        "name": "Outdoor air temperature"
+      },
+      "supply_air_temperature": {
+        "name": "Supply air temperature"
+      },
+      "exhaust_air_temperature": {
+        "name": "Exhaust air temperature"
+      },
+      "extract_air_temperature": {
+        "name": "Extract air temperature"
+      },
+      "preheater_temperature": {
+        "name": "Pre-heater temperature (T5)"
+      },
+      "afterheater_temperature": {
+        "name": "After-heater temperature (T6)"
+      },
+      "afterheater_return_temperature": {
+        "name": "After-heater coil temperature (T7)"
+      },
+      "fan_speed": {
+        "name": "Fan speed"
+      },
+      "supply_fan_speed": {
+        "name": "Supply fan speed"
+      },
+      "extract_fan_speed": {
+        "name": "Extract fan speed"
+      },
+      "heat_recovery_efficiency": {
+        "name": "Heat recovery efficiency"
+      },
+      "party_remaining": {
+        "name": "Party mode remaining time"
+      },
+      "quiet_remaining": {
+        "name": "Quiet mode remaining time"
+      },
+      "filter_remaining": {
+        "name": "Time until filter change"
+      },
+      "supply_fan_operating_time": {
+        "name": "Supply fan operating time"
+      },
+      "extract_fan_operating_time": {
+        "name": "Extract fan operating time"
+      },
+      "preheater_operating_time": {
+        "name": "Pre-heater operating time"
+      },
+      "afterheater_operating_time": {
+        "name": "After-heater operating time"
+      }
+    }
   }
 }

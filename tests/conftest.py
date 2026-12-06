@@ -14,6 +14,8 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
+from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from syrupy.assertion import SnapshotAssertion
 
 from pyeasycontrols.testing import FakeEasyControls
 
@@ -38,3 +40,15 @@ async def fake_fan() -> AsyncGenerator[FakeEasyControls]:
     await fan.start()
     yield fan
     await fan.stop()
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """Return the snapshot assertion with the Home Assistant serializer.
+
+    The conftest-level fixture guarantees the extension is applied no
+    matter which plugin's bare ``snapshot`` fixture pytest resolves: the
+    extension replaces timestamps, contexts and registry ids with matchers
+    so snapshots stay stable between runs.
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)

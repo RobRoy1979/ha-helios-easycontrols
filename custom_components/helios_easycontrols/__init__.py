@@ -10,6 +10,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from pyeasycontrols import EasyControlsClient
@@ -19,16 +20,15 @@ from .const import CONF_HOST, CONF_PORT, DEFAULT_PORT
 from .coordinator import HeliosCoordinator
 
 if TYPE_CHECKING:
-    from homeassistant.const import Platform
     from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
 type HeliosConfigEntry = ConfigEntry[HeliosCoordinator]
 
-# The entity platforms (sensor, binary_sensor, fan, ...) are added in the
-# next step of phase 2; until then the entry loads the coordinator only.
-PLATFORMS: list[Platform] = []
+# More entity platforms (fan, switch, ...) are added in the later steps of
+# phase 2.
+PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> bool:
