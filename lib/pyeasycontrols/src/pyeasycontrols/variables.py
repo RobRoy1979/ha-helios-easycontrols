@@ -101,7 +101,7 @@ _IDENTITY: Final[tuple[Variable, ...]] = (
         minimum=0,
         maximum=1,
         writable=True,
-        description="Daylight saving time (0 winter, 1 summer)",
+        description="Automatic summer/winter time changeover (0 off, 1 on)",
     ),
     Variable(
         "v00051",

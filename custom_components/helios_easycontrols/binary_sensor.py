@@ -2,17 +2,15 @@
 
 The error and warning sensors read the fault counts the coordinator polls
 on every cycle; the filter sensor reports whether the filter change is due
-(``v01033`` remaining minutes is zero) and exposes the controller's own
-filter change flag (``v01031``) as an extra state attribute, because the
-two disagreed on a real fan and the semantics of ``v01031`` are not
-verified (spec chapter 9.1).
+(``v01033`` remaining minutes is zero), matching the web interface's own
+filter change notice.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from homeassistant.components.binary_sensor import BinarySensorEntity, BinarySensorEntityDescription
 from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
@@ -45,7 +43,6 @@ class HeliosBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Description of a Helios binary sensor: how to read its state."""
 
     value_fn: Callable[[Snapshot], bool | None]
-    attributes_fn: Callable[[Snapshot], dict[str, Any]] | None = None
 
 
 def _raw_int(snapshot: Snapshot, name: str) -> int | None:
@@ -73,19 +70,11 @@ def _count_positive(count: int | None) -> bool | None:
 def _filter_change_due(snapshot: Snapshot) -> bool | None:
     """Return whether the filter change is due (remaining minutes are zero).
 
-    The spec (chapter 5) defines the sensor on ``v01033``; on a real fan
-    ``v01033`` and ``v01031`` were both ``0`` at the same time and did not
-    agree, so ``v01031`` is exposed as the ``filter_change_flag`` attribute
-    instead of driving the state.
+    The remaining time (``v01033``) is what the controller's web interface
+    uses for its own filter change notice, so the sensor follows it.
     """
     remaining = _raw_int(snapshot, "v01033")
     return None if remaining is None else remaining == 0
-
-
-def _filter_attributes(snapshot: Snapshot) -> dict[str, Any]:
-    """Expose the controller's own filter change flag for comparison."""
-    flag = _raw_int(snapshot, "v01031")
-    return {"filter_change_flag": None if flag is None else bool(flag)}
 
 
 BINARY_SENSOR_DESCRIPTIONS: tuple[HeliosBinarySensorEntityDescription, ...] = (
@@ -106,7 +95,6 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[HeliosBinarySensorEntityDescription, ...] = (
         translation_key="filter_change_due",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=_filter_change_due,
-        attributes_fn=_filter_attributes,
     ),
 )
 
@@ -132,15 +120,6 @@ class HeliosBinarySensor(HeliosEntity, BinarySensorEntity):
         if snapshot is None:
             return None
         return self.entity_description.value_fn(snapshot)
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Return the description's extra state attributes, if any."""
-        attributes_fn = self.entity_description.attributes_fn
-        snapshot: Snapshot | None = self.coordinator.data
-        if attributes_fn is None or snapshot is None:
-            return None
-        return attributes_fn(snapshot)
 
 
 async def async_setup_entry(

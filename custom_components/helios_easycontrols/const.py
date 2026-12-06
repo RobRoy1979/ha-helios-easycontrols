@@ -146,7 +146,6 @@ SLOW_VARIABLES = (
     "v00092",  # party fan stage
     "v00096",  # quiet duration
     "v00097",  # quiet fan stage
-    "v01031",  # filter change flag
     "v01032",  # filter interval
     "v01033",  # filter remaining
     "v01103",  # supply fan operating time

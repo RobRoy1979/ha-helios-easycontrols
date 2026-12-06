@@ -54,8 +54,9 @@ async def _clear_error(coordinator: HeliosCoordinator) -> None:
 async def _sync_clock(coordinator: HeliosCoordinator) -> None:
     """Set the controller's clock to the Home Assistant time.
 
-    ``dt_util.now()`` is timezone-aware, which the library requires so
-    the daylight-saving flag (``v00006``) can be derived from it.
+    Only the date and time are written; the controller's automatic
+    summer/winter time changeover switch (``v00006``) is left as the
+    user set it.
     """
     await coordinator.client.sync_clock(dt_util.now())
 

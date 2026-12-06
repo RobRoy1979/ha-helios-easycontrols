@@ -350,22 +350,19 @@ class EasyControlsClient:
         await self.write("v02015", 1)
 
     async def sync_clock(self, now: datetime) -> None:
-        """Set the controller's clock to ``now``.
+        """Set the controller's clock to ``now``'s wall-clock date and time.
 
-        ``now`` must be timezone-aware: the daylight-saving flag (``v00006``)
-        is derived from its ``dst()``. The date is written as ``dd.mm.yy``
-        (the only format ``v00004`` accepts on write) and verified by parsing
-        the read-back in the controller's ``v00052`` format, because the
-        controller answers date variables in its configured format whatever
-        was written. The time is accepted within a couple of seconds: a
-        second can pass between the write and the read-back.
+        Only ``v00004`` (date, written as ``dd.mm.yy`` - the only format it
+        accepts on write - and verified by parsing the read-back in the
+        controller's ``v00052`` format) and ``v00005`` (time) are written.
+        ``v00006`` is deliberately left alone: it is the controller's
+        automatic summer/winter time changeover switch (measured: it reads
+        ``1`` in December while the wall-clock time is correct winter time),
+        not the current season. A timezone-aware ``now`` is accepted and
+        used as its local wall-clock time; a naive ``now`` is used as-is.
+        The time is accepted within a couple of seconds: a second can pass
+        between the write and the read-back.
         """
-        if now.tzinfo is None or now.utcoffset() is None:
-            msg = (
-                "sync_clock needs a timezone-aware datetime so the daylight-saving "
-                "flag (v00006) can be set; pass a datetime with a tzinfo"
-            )
-            raise ValueError(msg)
         async with self._lock:
             date_format = await self._read_date_format()
             written_time = now.time()
@@ -375,4 +372,3 @@ class EasyControlsClient:
                 format_time(written_time),
                 readback_matcher=lambda text: text is not None and times_match(written_time, text),
             )
-            await self._write_unlocked("v00006", 1 if now.dst() else 0)

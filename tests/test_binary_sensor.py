@@ -1,8 +1,7 @@
 """Tests for the binary sensor platform, against the simulated fan.
 
 The fixture fan has no faults (v01300 = v01301 = 0) and a spent filter
-(v01033 = 0) whose controller flag disagrees (v01031 = 0): the states
-and the ``filter_change_flag`` attribute are asserted below.
+(v01033 = 0), which the filter sensor reports as on.
 """
 
 from __future__ import annotations
@@ -99,13 +98,13 @@ async def test_error_and_warning_sensors_follow_the_counts(
     assert _bool_state(hass, entry.entry_id, "error") is None
 
 
-async def test_filter_change_due_and_flag_attribute(
+async def test_filter_change_due_follows_the_remaining_time(
     hass: HomeAssistant, fake_fan: FakeEasyControls
 ) -> None:
-    """The filter sensor is on when v01033 remaining is zero and exposes v01031.
+    """The filter sensor is on only while the v01033 remaining time is zero.
 
-    The two disagreed on a real fan and the semantics of v01031 are not
-    verified, so the state follows v01033 and v01031 is an attribute.
+    The controller's web interface shows its filter change notice from
+    the remaining time as well, so the sensor follows it alone.
     The slow variables are refreshed on every cycle for this test.
     """
     entry = _entry(hass, fake_fan, **{CONF_SLOW_REFRESH_EVERY: 1})
@@ -115,27 +114,23 @@ async def test_filter_change_due_and_flag_attribute(
     entity = _find(hass, entry.entry_id, "filter_change_due")
     assert entity is not None
 
-    # The fixture has v01033 = 0 (change due) and v01031 = 0.
+    # The fixture has v01033 = 0: the change is due.
     state = hass.states.get(entity.entity_id)
     assert state is not None
     assert state.state == "on"
-    assert state.attributes["filter_change_flag"] is False
 
-    # Remaining time is not zero any more: not due, the flag still exposed.
+    # Remaining time is not zero any more: not due.
     fake_fan.values["v01033"] = "1440"
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     state = hass.states.get(entity.entity_id)
     assert state is not None
     assert state.state == "off"
-    assert state.attributes["filter_change_flag"] is False
 
-    # A missing remaining time makes the sensor unknown; the flag too.
+    # A missing remaining time makes the sensor unknown.
     fake_fan.values["v01033"] = "-"
-    fake_fan.values["v01031"] = "-"
     await coordinator.async_refresh()
     await hass.async_block_till_done()
     state = hass.states.get(entity.entity_id)
     assert state is not None
     assert state.state == "unknown"
-    assert state.attributes["filter_change_flag"] is None

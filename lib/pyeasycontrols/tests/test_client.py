@@ -254,22 +254,33 @@ async def test_sync_clock(client, fan):
     await client.sync_clock(now)
     # v00052 is read first to verify the date read-back semantically;
     # v00004 is written as dd.mm.yy (the only accepted write format),
-    # v00006 carries the daylight-saving flag (UTC: winter, 0).
+    # v00005 as hh:mm:ss. v00006 (the automatic summer/winter time
+    # changeover switch) is never written by a clock sync.
     assert fan.read_commands[0] == "v00052"
-    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58", "v00006=0"]
+    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58"]
 
 
-async def test_sync_clock_rejects_naive_datetime(client, fan):
-    with pytest.raises(ValueError, match="timezone-aware"):
-        await client.sync_clock(datetime(2026, 12, 5, 15, 49, 58))  # noqa: DTZ001
-    assert fan.commands == []
+async def test_sync_clock_accepts_a_naive_datetime(client, fan):
+    # The sync writes wall-clock date and time, so a naive datetime is fine.
+    await client.sync_clock(datetime(2026, 12, 5, 15, 49, 58))  # noqa: DTZ001
+    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58"]
 
 
-async def test_sync_clock_sets_summer_time_flag(client, fan):
-    # A datetime inside daylight saving time writes 1 to v00006.
-    now = datetime(2026, 7, 1, 12, 0, 0, tzinfo=ZoneInfo("Europe/Budapest"))
-    await client.sync_clock(now)
-    assert "v00006=1" in fan.write_commands
+@pytest.mark.parametrize(
+    "moment",
+    [
+        datetime(2026, 12, 5, 15, 49, 58, tzinfo=ZoneInfo("Europe/Budapest")),  # winter
+        datetime(2026, 7, 1, 12, 0, 0, tzinfo=ZoneInfo("Europe/Budapest")),  # summer
+    ],
+)
+async def test_sync_clock_keeps_the_changeover_switch(client, fan, moment):
+    # v00006 is the automatic summer/winter time changeover switch, not
+    # the current season: a fan with it on keeps it after a sync in both
+    # winter and summer.
+    fan.values["v00006"] = "1"
+    await client.sync_clock(moment)
+    assert not any(command.startswith("v00006") for command in fan.write_commands)
+    assert fan.values["v00006"] == "1"
 
 
 async def test_sync_clock_with_device_date_format(client, fan):
@@ -320,7 +331,7 @@ async def test_sync_clock_falls_back_when_date_format_unreadable(client, fan):
     for raw_format in (None, "x", "9"):
         fan.values["v00052"] = raw_format
         await client.sync_clock(now)
-    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58", "v00006=0"] * 3
+    assert fan.write_commands == ["v00004=05.12.26", "v00005=15:49:58"] * 3
 
 
 async def test_client_host_port(client, fan):

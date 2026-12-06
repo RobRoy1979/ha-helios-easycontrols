@@ -10,7 +10,7 @@ cycles read only the ones the probe found fitted.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.helpers import issue_registry as ir
@@ -186,7 +186,10 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         above :data:`CLOCK_DRIFT_THRESHOLD_MINUTES` raises the fixable
         ``clock_drift`` issue; a clock back within the threshold deletes
         it. An unparseable value creates no issue and logs once at debug
-        level.
+        level. The check is skipped within one minute of midnight: the
+        date and the time are read a couple of hundred milliseconds
+        apart, so right after midnight the pair can straddle the day
+        change and look like a ~24-hour drift.
         """
         raw = snapshot.raw
         raw_date = raw.get("v00004")
@@ -201,11 +204,19 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
             except ValueError:
                 date_format = DEFAULT_DATE_FORMAT
         day = parse_date(raw_date, date_format)
+        moment: time | None = None
         try:
             moment = datetime.strptime(raw_time, "%H:%M:%S").time()  # noqa: DTZ007
         except ValueError:
             day = None
-        if day is None:
+        if moment is not None and (moment.hour, moment.minute) in ((23, 59), (0, 0)):
+            # Within one minute of midnight the date and the time may
+            # belong to different days (they are read ~250 ms apart);
+            # the check is skipped and no issue is created or deleted.
+            return
+        if day is None or moment is None:
+            # An unparseable time already nulled the day; both are the
+            # "unreadable clock" case.
             if not self._clock_debug_logged:
                 self._clock_debug_logged = True
                 _LOGGER.debug(
