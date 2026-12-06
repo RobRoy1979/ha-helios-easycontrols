@@ -165,6 +165,28 @@ async def test_set_points_present_with_sensors(hass: HomeAssistant) -> None:
         assert _find(hass, entry.entry_id, "voc_set_point") is None
 
 
+async def test_co2_set_point_only_with_co2_sensor(hass: HomeAssistant) -> None:
+    """A fan with only a CO2 sensor gets only the CO2 set point."""
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00128": "800"})
+    async with fan:
+        entry, _coordinator = await _setup(hass, fan)
+
+        assert _find(hass, entry.entry_id, "co2_set_point") is not None
+        assert _find(hass, entry.entry_id, "humidity_set_point") is None
+        assert _find(hass, entry.entry_id, "voc_set_point") is None
+
+
+async def test_humidity_set_point_only_with_humidity_sensor(hass: HomeAssistant) -> None:
+    """A fan with only a humidity sensor gets only the humidity set point."""
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00111": "45"})
+    async with fan:
+        entry, _coordinator = await _setup(hass, fan)
+
+        assert _find(hass, entry.entry_id, "humidity_set_point") is not None
+        assert _find(hass, entry.entry_id, "co2_set_point") is None
+        assert _find(hass, entry.entry_id, "voc_set_point") is None
+
+
 @pytest.mark.parametrize(
     "key", ["bypass_room_temperature", "bypass_outdoor_temperature", "filter_interval"]
 )

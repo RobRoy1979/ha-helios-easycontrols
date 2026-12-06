@@ -1,7 +1,10 @@
 """Tests for the select platform, against the simulated fan.
 
-Step 3a ships the operating mode select (``v00101``); the description
-dataclass lets step 3c add the demand-control selects the same way.
+Step 3a ships the operating mode select (``v00101``); step 3c adds the
+three demand-control selects (``v00033``, ``v00037``, ``v00040``),
+which only exist when at least one external sensor of their kind is
+fitted. The tests cover the write and the immediate refresh, the
+unknown raw value and the presence gating per sensor kind.
 """
 
 from __future__ import annotations
@@ -90,3 +93,103 @@ async def test_select_invalid_option(hass: HomeAssistant, fake_fan: FakeEasyCont
     with pytest.raises(ServiceValidationError):
         await _call(hass, entity_id, "turbo")
     assert fake_fan.write_commands == []
+
+
+def _control_entity_id(hass: HomeAssistant, entry: MockConfigEntry, key: str) -> str:
+    """Return the entity id of one demand-control select of the entry."""
+    registry_entity = _find(hass, entry.entry_id, key)
+    assert registry_entity is not None
+    return registry_entity.entity_id
+
+
+async def test_demand_control_selects_absent_for_fixture(
+    hass: HomeAssistant, fake_fan: FakeEasyControls
+) -> None:
+    """The fixture has no external sensor, so no control select exists."""
+    entry = _entry(hass, fake_fan)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    for key in ("humidity_control", "co2_control", "voc_control"):
+        assert _find(hass, entry.entry_id, key) is None
+
+
+async def test_co2_only_fan_creates_co2_control(
+    hass: HomeAssistant, snapshot: SnapshotAssertion
+) -> None:
+    """A fitted CO2 sensor creates only the CO2 control select."""
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00128": "800"})
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        entity_id = _control_entity_id(hass, entry, "co2_control")
+        state = hass.states.get(entity_id)
+        assert state is not None
+        # The fixture-less fan has no CO2 control value yet.
+        assert state.state == "unknown"
+        assert state.attributes["options"] == ["off", "stepped", "stepless"]
+        assert state == snapshot(name=f"{entity_id}-state")
+        assert _find(hass, entry.entry_id, "humidity_control") is None
+        assert _find(hass, entry.entry_id, "voc_control") is None
+
+
+async def test_humidity_only_fan_creates_humidity_control(hass: HomeAssistant) -> None:
+    """A fitted humidity sensor creates only the humidity control select."""
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00111": "45"})
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert _find(hass, entry.entry_id, "humidity_control") is not None
+        assert _find(hass, entry.entry_id, "co2_control") is None
+        assert _find(hass, entry.entry_id, "voc_control") is None
+
+
+async def test_control_mode_write_and_immediate_update(hass: HomeAssistant) -> None:
+    """Choosing an option writes the control mode and the state follows."""
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00128": "800"})
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        entity_id = _control_entity_id(hass, entry, "co2_control")
+
+        fan.commands.clear()
+        await _call(hass, entity_id, "stepped")
+        assert "v00037=1" in fan.write_commands
+        # The targeted refresh re-reads the control variable only.
+        assert set(fan.read_commands) <= {"v00037"}
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == "stepped"
+
+        fan.commands.clear()
+        await _call(hass, entity_id, "stepless")
+        assert "v00037=2" in fan.write_commands
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == "stepless"
+
+        fan.commands.clear()
+        await _call(hass, entity_id, "off")
+        assert "v00037=0" in fan.write_commands
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == "off"
+
+
+async def test_unknown_control_mode_value_is_unknown(hass: HomeAssistant) -> None:
+    """A raw value outside the enum makes the state unknown, not an error."""
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00111": "45", "v00033": "3"})
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        entity_id = _control_entity_id(hass, entry, "humidity_control")
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == "unknown"

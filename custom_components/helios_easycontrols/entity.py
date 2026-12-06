@@ -64,6 +64,23 @@ def raw_int(snapshot: Snapshot, name: str) -> int | None:
         return None
 
 
+def _sensor_kind_exists(slots: tuple[str, ...]) -> Callable[[HeliosCoordinator], bool]:
+    """Build the exists_fn of a demand-control entity (set point or select).
+
+    The entity only matters while the fan has at least one external
+    sensor of the kind it controls (the first-refresh probe found one of
+    the ``slots`` fitted); without a sensor the controller ignores the
+    value, so the entity is not created. Shared by the number and the
+    select platform.
+    """
+
+    def exists(coordinator: HeliosCoordinator) -> bool:
+        """Return whether at least one sensor of the kind is fitted."""
+        return any(name in coordinator.optional_variables for name in slots)
+
+    return exists
+
+
 class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
     """A Home Assistant entity of a Helios easyControls fan.
 
@@ -86,8 +103,11 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
         """Run a library write and re-read the affected variables.
 
         The action performs the Modbus write through the client; after it
-        succeeded, ``refresh`` is re-read so the entity shows the new value
-        without waiting for the next coordinator cycle. Library errors are
+        succeeded, the variables in ``refresh`` are re-read so the entity
+        shows the new value without waiting for the next coordinator cycle
+        (an empty ``refresh`` skips the re-read and the state write
+        entirely, for commands whose write needs no read-back). Library
+        errors are
         mapped to translated Home Assistant errors: a value the fan refuses
         is a :class:`ServiceValidationError` (the caller can fix the input),
         anything else is a :class:`HomeAssistantError` with the library
@@ -130,8 +150,11 @@ class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):
                 translation_key="command_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
+        refresh_variables = list(refresh)
+        if not refresh_variables:
+            return
         try:
-            await self.coordinator.async_refresh_variables(refresh)
+            await self.coordinator.async_refresh_variables(refresh_variables)
         except EasyControlsError as err:
             msg = (
                 f"The command was accepted, but the new state could not be read back: {err}. "

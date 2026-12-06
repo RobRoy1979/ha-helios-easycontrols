@@ -1,4 +1,22 @@
 # serializer version: 1
+# name: test_co2_only_fan_creates_co2_control[select.mock_title_co2_control-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Mock Title CO2 control',
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'off',
+        'stepped',
+        'stepless',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.mock_title_co2_control',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
+  })
+# ---
 # name: test_select_entity_from_fixture[select.mock_title_operating_mode-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([

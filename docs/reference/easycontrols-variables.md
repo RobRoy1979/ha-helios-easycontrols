@@ -125,7 +125,8 @@ On the test device no external sensor is installed: every value reads `-`.
 | v00042 | RW | 6 | VOC steps (ppm) | 50…400 | `100` |
 
 The document's text for v00037/v00040 says "0 = off, 2 = stepped, 3 = stepless" but
-gives the range 0…2; treat 0/1/2 as authoritative until verified otherwise.
+gives the range 0…2. The controller's own web interface (firmware 2.26) offers exactly
+0 = off, 1 = on (stepped), 2 = stepless for all three selects, so 0/1/2 is authoritative.
 
 ### Heating, bypass, filter
 

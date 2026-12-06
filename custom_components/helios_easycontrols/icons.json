@@ -18,6 +18,23 @@
     "select": {
       "operating_mode": {
         "default": "mdi:cog"
+      },
+      "humidity_control": {
+        "default": "mdi:water-percent"
+      },
+      "co2_control": {
+        "default": "mdi:molecule-co2"
+      },
+      "voc_control": {
+        "default": "mdi:air-filter"
+      }
+    },
+    "button": {
+      "clear_error": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "sync_clock": {
+        "default": "mdi:clock-outline"
       }
     },
     "switch": {

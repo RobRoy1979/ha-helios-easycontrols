@@ -100,6 +100,30 @@
           "auto": "Automatikus",
           "manual": "Kézi"
         }
+      },
+      "humidity_control": {
+        "name": "Páratartalom-szabályozás",
+        "state": {
+          "off": "Ki",
+          "stepped": "Fokozatos",
+          "stepless": "Fokozatmentes"
+        }
+      },
+      "co2_control": {
+        "name": "CO2-szabályozás",
+        "state": {
+          "off": "Ki",
+          "stepped": "Fokozatos",
+          "stepless": "Fokozatmentes"
+        }
+      },
+      "voc_control": {
+        "name": "VOC-szabályozás",
+        "state": {
+          "off": "Ki",
+          "stepped": "Fokozatos",
+          "stepless": "Fokozatmentes"
+        }
       }
     },
     "switch": {
@@ -254,6 +278,14 @@
       },
       "filter_change_due": {
         "name": "Szűrőcsere esedékes"
+      }
+    },
+    "button": {
+      "clear_error": {
+        "name": "Hiba törlése"
+      },
+      "sync_clock": {
+        "name": "Óra szinkronizálása"
       }
     }
   }

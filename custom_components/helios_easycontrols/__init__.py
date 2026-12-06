@@ -26,9 +26,9 @@ _LOGGER = logging.getLogger(__name__)
 
 type HeliosConfigEntry = ConfigEntry[HeliosCoordinator]
 
-# The button platform is added in the last step of phase 3.
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.FAN,
     Platform.NUMBER,
     Platform.SELECT,

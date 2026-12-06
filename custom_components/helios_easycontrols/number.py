@@ -32,7 +32,7 @@ from homeassistant.const import (
 from pyeasycontrols import get_variable
 
 from .const import EXTERNAL_CO2_SENSORS, EXTERNAL_HUMIDITY_SENSORS, EXTERNAL_VOC_SENSORS
-from .entity import HeliosEntity, raw_float, raw_int
+from .entity import HeliosEntity, _sensor_kind_exists, raw_float, raw_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -82,22 +82,6 @@ def _float_value_fn(variable: str) -> Callable[[Snapshot], float | None]:
         return raw_float(snapshot, variable)
 
     return value_fn
-
-
-def _sensor_kind_exists(slots: tuple[str, ...]) -> Callable[[HeliosCoordinator], bool]:
-    """Build the exists_fn of a demand-control set point.
-
-    The set point only matters while the fan has at least one external
-    sensor of the kind it controls (the first-refresh probe found one of
-    the ``slots`` fitted); without a sensor the controller ignores the
-    value, so the entity is not created.
-    """
-
-    def exists(coordinator: HeliosCoordinator) -> bool:
-        """Return whether at least one sensor of the kind is fitted."""
-        return any(name in coordinator.optional_variables for name in slots)
-
-    return exists
 
 
 def _number_description(  # noqa: PLR0913 - the factory mirrors the description fields

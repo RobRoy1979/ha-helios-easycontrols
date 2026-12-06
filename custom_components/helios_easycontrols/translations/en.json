@@ -100,6 +100,30 @@
           "auto": "Automatic",
           "manual": "Manual"
         }
+      },
+      "humidity_control": {
+        "name": "Humidity control",
+        "state": {
+          "off": "Off",
+          "stepped": "Stepped",
+          "stepless": "Stepless"
+        }
+      },
+      "co2_control": {
+        "name": "CO2 control",
+        "state": {
+          "off": "Off",
+          "stepped": "Stepped",
+          "stepless": "Stepless"
+        }
+      },
+      "voc_control": {
+        "name": "VOC control",
+        "state": {
+          "off": "Off",
+          "stepped": "Stepped",
+          "stepless": "Stepless"
+        }
       }
     },
     "switch": {
@@ -254,6 +278,14 @@
       },
       "filter_change_due": {
         "name": "Filter change due"
+      }
+    },
+    "button": {
+      "clear_error": {
+        "name": "Clear error"
+      },
+      "sync_clock": {
+        "name": "Sync clock"
       }
     }
   }

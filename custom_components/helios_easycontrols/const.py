@@ -150,6 +150,17 @@ SLOW_VARIABLES = (
     "v01106",  # after-heater operating time
 )
 
+#: Variables re-read after the clear-error button: the three fault counts
+#: and their three bit strings, so the fault sensors update at once.
+ERROR_CLEAR_VARIABLES = (
+    "v01300",  # error count
+    "v01301",  # warning count
+    "v01302",  # info count
+    "v01303",  # error bit string
+    "v01304",  # warning bit string
+    "v01305",  # info bit string
+)
+
 #: Variables re-read right after a fan write (targeted refresh, no full
 #: coordinator cycle): operating mode, stage, percent, minimum stage and
 #: the party/quiet state and remaining times the fan entity derives from.
