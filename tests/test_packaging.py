@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -99,6 +100,29 @@ def test_zip_without_vendor(tmp_path: Path) -> None:
         names = archive.namelist()
     assert "manifest.json" in names
     assert not any(name.startswith("_vendor/") for name in names)
+
+
+def test_caches_in_the_source_tree_are_left_out(tmp_path: Path) -> None:
+    """Stale caches copied into the source tree never reach the zip."""
+    source = tmp_path / "custom_components" / "helios_easycontrols"
+    shutil.copytree(
+        REPO_ROOT / "custom_components" / "helios_easycontrols",
+        source,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".mypy_cache"),
+    )
+    (source / "__pycache__").mkdir()
+    (source / "__pycache__" / "x.cpython-314.pyc").write_bytes(b"\x00")
+    (source / ".mypy_cache").mkdir()
+    (source / ".mypy_cache" / "x").write_text("stale", encoding="utf-8")
+    script = _load_script()
+    staging = tmp_path / "build"
+    zip_path = tmp_path / "dist" / "helios_easycontrols.zip"
+    assert script.build(vendor=False, staging=staging, zip_path=zip_path, source=source) == staging
+    with zipfile.ZipFile(zip_path) as archive:
+        names = archive.namelist()
+    assert "manifest.json" in names
+    assert not any("__pycache__" in name or name.endswith(".pyc") for name in names)
+    assert not any(name.startswith(".mypy_cache") for name in names)
 
 
 def test_vendored_library_is_importable(tmp_path: Path) -> None:

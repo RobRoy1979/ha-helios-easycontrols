@@ -29,21 +29,28 @@ IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".mypy_cache")
 _VENDORED_INIT = '"""Vendored copy of pyeasycontrols (not installed on the target)."""\n'
 
 
-def build(vendor: bool = True, staging: Path | None = None, zip_path: Path | None = None) -> Path:
+def build(
+    vendor: bool = True,
+    staging: Path | None = None,
+    zip_path: Path | None = None,
+    source: Path | None = None,
+) -> Path:
     """Assemble the staging directory and the zip; return the staging directory.
 
-    ``staging`` and ``zip_path`` default to the repository's ``build/`` and
-    ``dist/`` folders; the tests pass temporary paths instead. Caches
+    ``staging``, ``zip_path`` and ``source`` default to the repository's
+    ``build/`` and ``dist/`` folders and to ``custom_components/
+    helios_easycontrols``; the tests pass temporary paths instead. Caches
     (``__pycache__``, ``*.pyc``, ``.mypy_cache``) are left out of both.
     """
     staging = DEFAULT_STAGING if staging is None else staging
     zip_path = DEFAULT_ZIP if zip_path is None else zip_path
-    if not SOURCE.is_dir():
-        msg = f"{SOURCE} does not exist"
+    source = SOURCE if source is None else source
+    if not source.is_dir():
+        msg = f"{source} does not exist"
         raise SystemExit(msg)
     if staging.exists():
         shutil.rmtree(staging)
-    shutil.copytree(SOURCE, staging, ignore=IGNORE)
+    shutil.copytree(source, staging, ignore=IGNORE)
     # A previously vendored copy inside the source tree must never leak in.
     shutil.rmtree(staging / "_vendor", ignore_errors=True)
     if vendor:

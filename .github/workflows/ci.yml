@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.16.10"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    name: Type check and tests (Home Assistant)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_dev.txt
+      - run: pip install -r requirements_dev.txt
+      - run: pip install -e lib/pyeasycontrols
+      - run: mypy
+      - run: pytest --cov --cov-report=term-missing
+
+  library:
+    name: pyeasycontrols on Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest pytest-asyncio pytest-socket pytest-timeout ./lib/pyeasycontrols
+      # Run outside the repository configuration so the Home Assistant plugin is not required.
+      - env:
+          PYTHONPATH: lib/pyeasycontrols/tests
+        run: pytest lib/pyeasycontrols/tests -c /dev/null -q --asyncio-mode=auto --import-mode=importlib -p no:cacheprovider
+
+  hassfest:
+    name: hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: manifest
+        run: echo "present=$([ -f custom_components/helios_easycontrols/manifest.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: home-assistant/actions/hassfest@master
+        if: steps.manifest.outputs.present == 'true'
+
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: manifest
+        run: echo "present=$([ -f custom_components/helios_easycontrols/manifest.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: hacs/action@main
+        if: steps.manifest.outputs.present == 'true'
+        with:
+          category: integration
+          # GitHub cannot identify the Business Source License, which HACS requires
+          # only for its default repository list; custom repositories work without it.
+          ignore: license

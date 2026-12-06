@@ -1,0 +1,63 @@
+name: Release
+
+# v0.1.0      -> GitHub Release with helios_easycontrols.zip (Home Assistant integration)
+# lib-v0.1.0  -> pyeasycontrols published to PyPI (trusted publishing, environment "pypi")
+
+on:
+  push:
+    tags: ["v*", "lib-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    if: startsWith(github.ref_name, 'v')
+    name: Integration release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Check that the tag matches manifest.json
+        run: |
+          version="$(python -c 'import json; print(json.load(open("custom_components/helios_easycontrols/manifest.json"))["version"])')"
+          [ "v${version}" = "${GITHUB_REF_NAME}" ] || { echo "manifest.json has ${version}, tag is ${GITHUB_REF_NAME}"; exit 1; }
+      - name: Check that the pinned pyeasycontrols is on PyPI
+        run: |
+          pin="$(python -c 'import json; r=[x for x in json.load(open("custom_components/helios_easycontrols/manifest.json"))["requirements"] if x.startswith("pyeasycontrols==")]; print(r[0].split("==")[1] if r else "")')"
+          [ -n "${pin}" ] || { echo "manifest.json does not pin pyeasycontrols; publish the library first (docs/RELEASING.md)"; exit 1; }
+          curl -fsS "https://pypi.org/pypi/pyeasycontrols/${pin}/json" > /dev/null || { echo "pyeasycontrols ${pin} is not on PyPI yet"; exit 1; }
+      - name: Build helios_easycontrols.zip
+        run: python scripts/package.py
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {found=1; next} found && /^## \[/ {exit} found {print}' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "No CHANGELOG.md section for ${version}"; exit 1; }
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/helios_easycontrols.zip --title "${GITHUB_REF_NAME}" --notes-file notes.md
+
+  library:
+    if: startsWith(github.ref_name, 'lib-v')
+    name: pyeasycontrols to PyPI
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Check that the tag matches the library version
+        run: |
+          version="$(python -c 'import re,pathlib; print(re.search(r"__version__ = \"(.+?)\"", pathlib.Path("lib/pyeasycontrols/src/pyeasycontrols/__init__.py").read_text())[1])')"
+          [ "lib-v${version}" = "${GITHUB_REF_NAME}" ] || { echo "pyeasycontrols is ${version}, tag is ${GITHUB_REF_NAME}"; exit 1; }
+      - run: pip install build && python -m build lib/pyeasycontrols --outdir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

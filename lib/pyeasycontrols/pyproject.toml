@@ -1,11 +1,14 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyeasycontrols"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Async Python library for Helios KWL ventilation units with easyControls 2.x controllers (Modbus-TCP)."
+readme = "README.md"
+license = "LicenseRef-BUSL-1.1"
+license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = []
 classifiers = [
@@ -20,7 +23,12 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/example/helios-easycontrols"
+Homepage = "https://github.com/robroy1979/ha-helios-easycontrols"
+Repository = "https://github.com/robroy1979/ha-helios-easycontrols"
+Issues = "https://github.com/robroy1979/ha-helios-easycontrols/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "pyeasycontrols.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -21,8 +21,8 @@ else:
         import pyeasycontrols
         from pyeasycontrols import exceptions, protocol
     except ImportError:  # pragma: no cover - only in the packaged integration
-        from ._vendor import pyeasycontrols  # type: ignore[import-not-found]
-        from ._vendor.pyeasycontrols import exceptions, protocol  # type: ignore[import-not-found]
+        from ._vendor import pyeasycontrols
+        from ._vendor.pyeasycontrols import exceptions, protocol
 
 # The three names above are the module's public surface for the rest of
 # the integration; ``__all__`` marks them as intentional re-exports.
