@@ -13,11 +13,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 
 from pyeasycontrols import EasyControlsClient
 from pyeasycontrols.exceptions import EasyControlsError
 
-from .const import CONF_HOST, CONF_PORT, DEFAULT_PORT, DOMAIN
+from .const import (
+    CONF_HOST,
+    CONF_PORT,
+    DEFAULT_PORT,
+    DOMAIN,
+    clock_drift_issue_id,
+    unreachable_issue_id,
+)
 from .coordinator import HeliosCoordinator
 from .services import async_setup_services
 
@@ -84,3 +92,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> b
     if unload_ok and entry.runtime_data is not None:
         await entry.runtime_data.client.aclose()
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> None:
+    """Delete the integration's repair issues when the entry is removed.
+
+    Both issues describe one fan; without the entry they are stale and
+    could never be fixed or resolved through the UI.
+    """
+    ir.async_delete_issue(hass, DOMAIN, clock_drift_issue_id(entry.entry_id))
+    ir.async_delete_issue(hass, DOMAIN, unreachable_issue_id(entry.entry_id))

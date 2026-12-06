@@ -363,5 +363,27 @@
         "name": "Sync clock"
       }
     }
+  },
+  "issues": {
+    "clock_drift": {
+      "title": "The ventilation fan's clock has drifted",
+      "description": "The clock of the ventilation fan differs from the Home Assistant time by about {drift} minutes, so time-dependent settings (such as the holiday program) run at the wrong times. Fixing it sets the fan's clock to the current Home Assistant time.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Set the fan's clock",
+            "description": "This sets the clock of the ventilation fan to the current Home Assistant time. Continue?"
+          }
+        },
+        "abort": {
+          "cannot_connect": "The ventilation fan did not answer; check its power supply and the network connection, then open the issue again and retry.",
+          "entry_not_loaded": "The ventilation fan is no longer set up in Home Assistant, so its clock cannot be set; this issue can be removed."
+        }
+      }
+    },
+    "unreachable": {
+      "title": "The ventilation fan at {host}:{port} cannot be reached",
+      "description": "Home Assistant has not been able to reach the ventilation fan at {host}:{port} for over an hour. Check that the fan is powered on, that the network cable is connected, that the address is correct in the integration settings of Home Assistant, and that Modbus-TCP is enabled in the easyControls web interface of the fan."
+    }
   }
 }

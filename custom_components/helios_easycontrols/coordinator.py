@@ -10,15 +10,19 @@ cycles read only the ones the probe found fitted.
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from pyeasycontrols import EasyControlsClient, Snapshot
 from pyeasycontrols.exceptions import EasyControlsError
+from pyeasycontrols.protocol import DEFAULT_DATE_FORMAT, parse_date
 
 from .const import (
+    CLOCK_DRIFT_THRESHOLD_MINUTES,
     CONF_SCAN_INTERVAL,
     CONF_SLOW_REFRESH_EVERY,
     DEFAULT_SCAN_INTERVAL,
@@ -32,6 +36,9 @@ from .const import (
     OPTIONAL_SENSOR_VARIABLES,
     SLOW_REFRESH_CYCLES,
     SLOW_VARIABLES,
+    UNREACHABLE_AFTER,
+    clock_drift_issue_id,
+    unreachable_issue_id,
 )
 
 if TYPE_CHECKING:
@@ -78,6 +85,13 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         self._slow_every = int(entry.options.get(CONF_SLOW_REFRESH_EVERY, SLOW_REFRESH_CYCLES))
         self._last_slow: dict[str, str | None] = {}
         self._was_unavailable = False
+        #: When the current uninterrupted run of failed updates started.
+        self._first_failure: datetime | None = None
+        self._unreachable_issued = False
+        self._clock_issue = False
+        #: Whether the unparseable-controller-clock debug line was logged
+        #: since the last successful parse (log once per episode).
+        self._clock_debug_logged = False
 
     @property
     def cycle_count(self) -> int:
@@ -92,6 +106,7 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
     async def _async_update_data(self) -> Snapshot:
         """Read the fast variables (and every N-th cycle the slow ones)."""
         self._cycle += 1
+        slow_read = False
         try:
             values = await self.client.read_many(self._fast_cycle_variables())
             # The fault bit-strings cost ~250 ms each; a zero count means
@@ -104,10 +119,15 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
                 fresh = await self.client.read_many(self._slow_cycle_variables())
                 slow.update(fresh)
                 self._last_slow = slow
+                slow_read = True
         except EasyControlsError as err:
             self._was_unavailable = True
+            await self._async_track_failure()
             raise UpdateFailed(str(err)) from err
         snapshot = Snapshot.from_values({**slow, **values})
+        await self._async_track_recovery()
+        if slow_read:
+            await self._async_check_clock(snapshot)
         if self._cycle == 1:
             # Probe the optional sensors once: a sensor that answered a
             # value on the first read exists and gets entities.
@@ -120,6 +140,101 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
                 "The connection to the fan at %s:%s is back", self.client.host, self.client.port
             )
         return snapshot
+
+    async def _async_track_failure(self) -> None:
+        """Remember the first failure and raise the issue after an hour.
+
+        The timer starts with the first update of an uninterrupted run of
+        failures; a success resets it (see :meth:`_async_track_recovery`).
+        """
+        now = dt_util.utcnow()
+        if self._first_failure is None:
+            self._first_failure = now
+        if self._unreachable_issued or self._first_failure is None:
+            return
+        if now - self._first_failure < UNREACHABLE_AFTER:
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            unreachable_issue_id(self.config_entry.entry_id),
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="unreachable",
+            translation_placeholders={"host": self.client.host, "port": str(self.client.port)},
+            data={"entry_id": self.config_entry.entry_id},
+        )
+        self._unreachable_issued = True
+
+    async def _async_track_recovery(self) -> None:
+        """Reset the failure timer and delete the issue after a success."""
+        if self._first_failure is None and not self._unreachable_issued:
+            return
+        self._first_failure = None
+        if self._unreachable_issued:
+            self._unreachable_issued = False
+            ir.async_delete_issue(
+                self.hass, DOMAIN, unreachable_issue_id(self.config_entry.entry_id)
+            )
+
+    async def _async_check_clock(self, snapshot: Snapshot) -> None:
+        """Compare the controller's clock with HA's and manage the issue.
+
+        The date (``v00004``) is parsed in the controller's own format
+        (``v00052``, falling back to the library default when the format
+        cannot be read), the time (``v00005``) as ``hh:mm:ss``. A drift
+        above :data:`CLOCK_DRIFT_THRESHOLD_MINUTES` raises the fixable
+        ``clock_drift`` issue; a clock back within the threshold deletes
+        it. An unparseable value creates no issue and logs once at debug
+        level.
+        """
+        raw = snapshot.raw
+        raw_date = raw.get("v00004")
+        raw_time = raw.get("v00005")
+        if raw_date is None or raw_time is None:
+            return
+        raw_format = raw.get("v00052")
+        date_format = DEFAULT_DATE_FORMAT
+        if raw_format is not None:
+            try:
+                date_format = int(raw_format)
+            except ValueError:
+                date_format = DEFAULT_DATE_FORMAT
+        day = parse_date(raw_date, date_format)
+        try:
+            moment = datetime.strptime(raw_time, "%H:%M:%S").time()  # noqa: DTZ007
+        except ValueError:
+            day = None
+        if day is None:
+            if not self._clock_debug_logged:
+                self._clock_debug_logged = True
+                _LOGGER.debug(
+                    "The controller clock could not be read (date %r, time %r); "
+                    "the clock drift check is skipped",
+                    raw_date,
+                    raw_time,
+                )
+            return
+        self._clock_debug_logged = False
+        controller_now = datetime.combine(day, moment)
+        ha_now = dt_util.now().replace(tzinfo=None)
+        drift_minutes = abs(controller_now - ha_now).total_seconds() / 60
+        issue_id = clock_drift_issue_id(self.config_entry.entry_id)
+        if drift_minutes > CLOCK_DRIFT_THRESHOLD_MINUTES:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=True,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="clock_drift",
+                translation_placeholders={"drift": str(round(drift_minutes))},
+                data={"entry_id": self.config_entry.entry_id},
+            )
+            self._clock_issue = True
+        elif self._clock_issue:
+            self._clock_issue = False
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     def _fast_cycle_variables(self) -> list[str]:
         """Fast variables of this cycle, filtered by the sensor probe.

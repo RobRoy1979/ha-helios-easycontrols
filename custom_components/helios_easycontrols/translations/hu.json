@@ -363,5 +363,27 @@
         "name": "Óra szinkronizálása"
       }
     }
+  },
+  "issues": {
+    "clock_drift": {
+      "title": "A szellőztető órája elállítódott",
+      "description": "A szellőztető órája kb. {drift} perccel eltér a Home Assistant idejétől, ezért az időhöz kötött programok (például a szabadságprogram) rossz időpontban futnak. A javítás a szellőztető óráját a Home Assistant aktuális idejére állítja.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "A szellőztető órájának beállítása",
+            "description": "A szellőztető órája a Home Assistant aktuális idejére áll be. Folytatod?"
+          }
+        },
+        "abort": {
+          "cannot_connect": "A szellőztető nem válaszol. Ellenőrizd a tápellátását és a hálózati kapcsolatát, majd nyisd meg újra ezt a javítást.",
+          "entry_not_loaded": "A szellőztető már nincs betöltve a Home Assistantban, ezért az órája nem állítható be. Ez a jelzés figyelmen kívül hagyható."
+        }
+      }
+    },
+    "unreachable": {
+      "title": "A szellőztető nem érhető el ({host}:{port})",
+      "description": "A Home Assistant több mint egy órája nem éri el a szellőztetőt a(z) {host}:{port} címen. Ellenőrizd, hogy a szellőztető kap-e áramot, csatlakozik-e a hálózati kábel, helyes-e a cím az integráció beállításaiban, és be van-e kapcsolva a Modbus-TCP a szellőztető easyControls webes felületén."
+    }
   }
 }

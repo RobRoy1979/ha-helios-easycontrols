@@ -11,9 +11,11 @@ mode-dependent field checks that refuse before any write.
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import probatio
 import pytest
+import yaml
 from custom_components.helios_easycontrols.const import DOMAIN, FAN_VARIABLES
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID
@@ -21,10 +23,28 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from pyeasycontrols import get_variable
 from pyeasycontrols.testing import FakeEasyControls
 
 from .test_init import _entry
 from .test_sensor import _find
+
+#: The services.yaml file of the integration, next to the custom component.
+SERVICES_YAML = (
+    Path(__file__).parent.parent / "custom_components" / "helios_easycontrols" / "services.yaml"
+)
+
+#: Every number field of services.yaml and the catalog variable whose
+#: documented range its selector must mirror.
+YAML_FIELD_VARIABLES = {
+    ("start_party", "duration"): "v00091",
+    ("start_party", "fan_stage"): "v00092",
+    ("start_quiet", "duration"): "v00096",
+    ("start_quiet", "fan_stage"): "v00097",
+    ("set_holiday", "fan_stage"): "v00602",
+    ("set_holiday", "interval_hours"): "v00605",
+    ("set_holiday", "on_minutes"): "v00606",
+}
 
 #: The three services the integration registers in ``async_setup``.
 SERVICES = ("start_party", "start_quiet", "set_holiday")
@@ -248,6 +268,7 @@ async def test_set_holiday_constant_falls_back_to_catalog_minimum(
         ("start_party", {"fan_stage": 5}),
         ("start_quiet", {"duration": 181}),
         ("start_quiet", {"fan_stage": -1}),
+        ("set_holiday", {"mode": "interval", "fan_stage": 0}),
         ("set_holiday", {"mode": "interval", "fan_stage": 5}),
         ("set_holiday", {"mode": "interval", "interval_hours": 25}),
         ("set_holiday", {"mode": "interval", "on_minutes": 4}),
@@ -370,3 +391,39 @@ async def test_write_failure_raises_homeassistant_error(
     with pytest.raises(HomeAssistantError) as excinfo:
         await _call(hass, "start_party", entity_id, duration=60)
     assert excinfo.value.translation_key == "command_failed"
+
+
+def test_services_yaml_ranges_match_the_catalog() -> None:
+    """Every number selector of services.yaml mirrors its catalog range.
+
+    The schemas take their ranges from the library's variable catalog;
+    services.yaml (the UI-facing copy) repeats them by hand, so this
+    test loads the file and compares every number field against the
+    catalog. A field missing from the mapping fails too: a new number
+    field without a range check would slip through silently.
+    """
+    data: dict[str, object] = yaml.safe_load(SERVICES_YAML.read_text(encoding="utf-8"))
+    services = data if isinstance(data, dict) else {}
+    number_fields: set[tuple[str, str]] = set()
+    for service, service_data in services.items():
+        if not isinstance(service_data, dict):
+            continue
+        fields = service_data.get("fields")
+        if not isinstance(fields, dict):
+            continue
+        for field, field_data in fields.items():
+            if not isinstance(field_data, dict):
+                continue
+            selector = field_data.get("selector")
+            if isinstance(selector, dict) and "number" in selector:
+                number_fields.add((str(service), str(field)))
+    assert number_fields == set(YAML_FIELD_VARIABLES)
+    for (service, field), variable in YAML_FIELD_VARIABLES.items():
+        service_data = services[service]
+        assert isinstance(service_data, dict)
+        fields = service_data["fields"]
+        assert isinstance(fields, dict)
+        selector = fields[field]["selector"]["number"]
+        entry = get_variable(variable)
+        assert selector["min"] == entry.minimum, f"{service}.{field} minimum drifted"
+        assert selector["max"] == entry.maximum, f"{service}.{field} maximum drifted"

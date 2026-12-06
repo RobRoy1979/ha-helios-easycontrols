@@ -1,0 +1,310 @@
+"""Tests for the two repair issues of the Helios easyControls integration.
+
+The clock drift issue is raised by the coordinator when the controller's
+clock (``v00004``/``v00005`` in the ``v00052`` format) differs from the
+Home Assistant time by more than the threshold, and the fix flow writes
+the HA time to the fan. The unreachable issue is raised when a run of
+failed updates lasts an hour. The tests freeze time (pytest-freezer) and
+set the simulated fan's clock values directly.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+import pytest
+from custom_components.helios_easycontrols.const import (
+    CLOCK_DRIFT_THRESHOLD_MINUTES,
+    DOMAIN,
+    clock_drift_issue_id,
+    unreachable_issue_id,
+)
+from custom_components.helios_easycontrols.coordinator import HeliosCoordinator
+from custom_components.helios_easycontrols.repairs import ClockDriftFixFlow, async_create_fix_flow
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from pyeasycontrols.exceptions import EasyControlsError
+from pyeasycontrols.protocol import DATE_FORMAT_STRFTIME
+from pyeasycontrols.testing import FakeEasyControls
+
+from .test_init import _entry
+
+
+@pytest.fixture(autouse=True)
+def _no_retry_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Zero the library's race-retry backoff for every test in this file.
+
+    freezegun also patches ``time.monotonic``, which stops the event
+    loop's clock: under the freezer any ``asyncio.sleep`` would wait
+    forever, and the shared-register race fails a read by sleeping
+    between retries. The backoff is irrelevant here - the tests drive
+    the coordinator's failure tracking, not the library's retry timing.
+    """
+    monkeypatch.setattr("pyeasycontrols.client.READ_RETRY_DELAY", 0.0)
+
+
+async def _setup(
+    hass: HomeAssistant, fan: FakeEasyControls, **options: object
+) -> tuple[MockConfigEntry, HeliosCoordinator]:
+    """Set up the entry and return it with the coordinator."""
+    entry = _entry(hass, fan, **options)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data is not None
+    return entry, entry.runtime_data
+
+
+def _issue(hass: HomeAssistant, issue_id: str) -> ir.RepairIssue | None:
+    """Return the repair issue of the integration, or None when absent."""
+    return ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+
+
+def _set_controller_clock(fan: FakeEasyControls, moment: datetime, date_format: int = 2) -> None:
+    """Make the simulated fan report ``moment`` as its clock.
+
+    The date is written in the controller's own ``v00052`` format, the
+    time as ``hh:mm:ss``; both are naive local values, like the fan's.
+    """
+    fan.values["v00052"] = str(date_format)
+    fan.values["v00004"] = moment.strftime(DATE_FORMAT_STRFTIME[date_format])
+    fan.values["v00005"] = moment.strftime("%H:%M:%S")
+
+
+def _ha_naive() -> datetime:
+    """Return the Home Assistant time as a naive local datetime."""
+    return dt_util.now().replace(tzinfo=None)
+
+
+async def test_drift_above_threshold_creates_issue(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """A controller clock off by more than the threshold raises the issue."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    _set_controller_clock(fake_fan, _ha_naive() - timedelta(minutes=30))
+    entry, _coordinator = await _setup(hass, fake_fan)
+
+    issue = _issue(hass, clock_drift_issue_id(entry.entry_id))
+    assert issue is not None
+    assert issue.is_fixable
+    assert issue.severity == ir.IssueSeverity.WARNING
+    assert issue.translation_key == "clock_drift"
+    assert issue.translation_placeholders == {"drift": "30"}
+    assert issue.data == {"entry_id": entry.entry_id}
+
+
+async def test_drift_within_threshold_creates_no_issue(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """A controller clock within the threshold raises nothing."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    _set_controller_clock(
+        fake_fan, _ha_naive() + timedelta(minutes=CLOCK_DRIFT_THRESHOLD_MINUTES - 1)
+    )
+    entry, _coordinator = await _setup(hass, fake_fan)
+
+    assert _issue(hass, clock_drift_issue_id(entry.entry_id)) is None
+
+
+async def test_issue_deleted_when_clock_comes_back(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """After a sync the next slow cycle deletes the issue."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    _set_controller_clock(fake_fan, _ha_naive() - timedelta(hours=2))
+    entry, coordinator = await _setup(hass, fake_fan, slow_refresh_every=1)
+    assert _issue(hass, clock_drift_issue_id(entry.entry_id)) is not None
+
+    _set_controller_clock(fake_fan, _ha_naive())
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, clock_drift_issue_id(entry.entry_id)) is None
+
+
+async def test_unparseable_controller_clock_creates_no_issue(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """A garbage date or time skips the check instead of raising."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    fake_fan.values["v00004"] = "not a date"
+    entry, coordinator = await _setup(hass, fake_fan, slow_refresh_every=1)
+    assert _issue(hass, clock_drift_issue_id(entry.entry_id)) is None
+
+    fake_fan.values["v00004"] = "2026.12.04"
+    fake_fan.values["v00005"] = "25:99:99"
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, clock_drift_issue_id(entry.entry_id)) is None
+
+
+@pytest.mark.parametrize("date_format", [0, 1, 2])
+async def test_every_date_format_parses(
+    hass: HomeAssistant,
+    fake_fan: FakeEasyControls,
+    freezer: FrozenDateTimeFactory,
+    date_format: int,
+) -> None:
+    """Each v00052 date format is parsed: a drift raises, a match does not."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    _set_controller_clock(fake_fan, _ha_naive() - timedelta(hours=3), date_format)
+    entry, coordinator = await _setup(hass, fake_fan, slow_refresh_every=1)
+
+    issue = _issue(hass, clock_drift_issue_id(entry.entry_id))
+    assert issue is not None, f"format {date_format} did not parse"
+    assert issue.translation_placeholders == {"drift": str(3 * 60)}
+
+    _set_controller_clock(fake_fan, _ha_naive(), date_format)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, clock_drift_issue_id(entry.entry_id)) is None
+
+
+async def test_fix_flow_syncs_the_clock(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """The fix flow writes the HA date and time and finishes."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    _set_controller_clock(fake_fan, _ha_naive() - timedelta(hours=2))
+    entry, _coordinator = await _setup(hass, fake_fan)
+
+    flow = await async_create_fix_flow(
+        hass, clock_drift_issue_id(entry.entry_id), {"entry_id": entry.entry_id}
+    )
+    assert isinstance(flow, ClockDriftFixFlow)
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["type"] == "form"
+    assert result["step_id"] == "confirm"
+
+    result = await flow.async_step_confirm({})
+    assert result["type"] == "create_entry"
+    now = dt_util.now()
+    assert "v00004=" + now.strftime("%d.%m.%y") in fake_fan.write_commands
+    assert "v00005=" + now.strftime("%H:%M:%S") in fake_fan.write_commands
+
+
+async def test_fix_flow_aborts_when_fan_unreachable(
+    hass: HomeAssistant,
+    fake_fan: FakeEasyControls,
+    freezer: FrozenDateTimeFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A library error during the sync aborts with cannot_connect."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    entry, coordinator = await _setup(hass, fake_fan)
+
+    async def refuse(_now: datetime) -> None:
+        """Pretend the fan did not answer the clock write."""
+        msg = "injected failure"
+        raise EasyControlsError(msg)
+
+    monkeypatch.setattr(coordinator.client, "sync_clock", refuse)
+    flow = await async_create_fix_flow(
+        hass, clock_drift_issue_id(entry.entry_id), {"entry_id": entry.entry_id}
+    )
+    assert flow is not None
+    flow.hass = hass
+    result = await flow.async_step_confirm({})
+    assert result["type"] == "abort"
+    assert result["reason"] == "cannot_connect"
+
+
+async def test_fix_flow_aborts_when_entry_gone(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """An unloaded or removed entry aborts the fix flow with entry_not_loaded."""
+    freezer.move_to("2026-12-06 12:00:00+01:00")
+    entry, _coordinator = await _setup(hass, fake_fan)
+
+    flow = await async_create_fix_flow(
+        hass, clock_drift_issue_id(entry.entry_id), {"entry_id": entry.entry_id}
+    )
+    assert flow is not None
+    flow.hass = hass
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await flow.async_step_confirm({})
+    assert result["type"] == "abort"
+    assert result["reason"] == "entry_not_loaded"
+
+
+async def test_unreachable_issue_after_one_hour_of_failures(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """The issue appears only after an uninterrupted hour of failures.
+
+    The failures are the shared-request-register race: every answer
+    carries another variable's name, so the library gives up with a
+    protocol error on every update.
+    """
+    freezer.move_to("2026-12-06 10:00:00")
+    entry, coordinator = await _setup(hass, fake_fan)
+    issue_id = unreachable_issue_id(entry.entry_id)
+
+    fake_fan.race_always = True
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, issue_id) is None
+
+    freezer.move_to(dt_util.utcnow() + timedelta(minutes=59))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, issue_id) is None
+
+    freezer.move_to(dt_util.utcnow() + timedelta(minutes=1))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    issue = _issue(hass, issue_id)
+    assert issue is not None
+    assert not issue.is_fixable
+    assert issue.severity == ir.IssueSeverity.ERROR
+    assert issue.translation_placeholders == {"host": fake_fan.host, "port": str(fake_fan.port)}
+    assert issue.data == {"entry_id": entry.entry_id}
+
+    # The first success deletes the issue and resets the timer: a new
+    # failure run starts counting from zero again.
+    fake_fan.race_always = False
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, issue_id) is None
+
+    fake_fan.race_always = True
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    freezer.move_to(dt_util.utcnow() + timedelta(minutes=59))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, issue_id) is None
+
+
+async def test_removing_the_entry_deletes_both_issues(
+    hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
+) -> None:
+    """Entry removal clears the clock drift and the unreachable issues."""
+    freezer.move_to("2026-12-06 10:00:00")
+    _set_controller_clock(fake_fan, _ha_naive() - timedelta(hours=2))
+    entry, coordinator = await _setup(hass, fake_fan, slow_refresh_every=1)
+    drift_id = clock_drift_issue_id(entry.entry_id)
+    unreachable_id = unreachable_issue_id(entry.entry_id)
+    assert _issue(hass, drift_id) is not None
+
+    # The failure run starts counting at its first failure, so fail once
+    # before the clock jump.
+    fake_fan.race_always = True
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    freezer.move_to(dt_util.utcnow() + timedelta(hours=1))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert _issue(hass, unreachable_id) is not None
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _issue(hass, drift_id) is None
+    assert _issue(hass, unreachable_id) is None

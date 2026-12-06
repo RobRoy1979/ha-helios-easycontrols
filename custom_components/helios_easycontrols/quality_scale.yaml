@@ -103,9 +103,7 @@ rules:
   exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
-  repair-issues:
-    status: todo
-    comment: Phase 3 adds the clock drift and the long connection failure issues.
+  repair-issues: done
   stale-devices:
     status: exempt
     comment: No device is created dynamically, so none can go stale.

@@ -9,6 +9,8 @@ is not ``None`` (not ``-``, not unsupported) gets entities.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 DOMAIN = "helios_easycontrols"
 
 #: Config-entry data and option keys.
@@ -127,6 +129,9 @@ FAST_VARIABLES = (
 #: demand-control set points, party/quiet parameters, filter and
 #: operating-time statistics.
 SLOW_VARIABLES = (
+    "v00004",  # controller date (clock drift check)
+    "v00005",  # controller time (clock drift check)
+    "v00052",  # controller date format (v00004 read format)
     "v00024",  # pre-heater enabled
     "v00043",  # comfort temperature
     "v01035",  # bypass room temperature
@@ -149,6 +154,25 @@ SLOW_VARIABLES = (
     "v01105",  # pre-heater operating time
     "v01106",  # after-heater operating time
 )
+
+#: The controller's clock counts as drifted when it differs from the Home
+#: Assistant time by more than this many minutes (the repair issue).
+CLOCK_DRIFT_THRESHOLD_MINUTES = 5
+
+#: Create the "unreachable" repair issue when the fan has refused every
+#: update for at least this long without interruption.
+UNREACHABLE_AFTER = timedelta(hours=1)
+
+
+def clock_drift_issue_id(entry_id: str) -> str:
+    """Return the issue id of the clock drift issue of one config entry."""
+    return f"clock_drift_{entry_id}"
+
+
+def unreachable_issue_id(entry_id: str) -> str:
+    """Return the issue id of the long connection failure issue of one entry."""
+    return f"unreachable_{entry_id}"
+
 
 #: Variables re-read after the clear-error button: the three fault counts
 #: and their three bit strings, so the fault sensors update at once.
