@@ -76,6 +76,81 @@
     },
     "turn_off_not_allowed": {
       "message": "The ventilation unit's minimum fan stage is {minimum}, so it cannot be switched off. Lower the minimum fan stage on the easyControls web interface, or choose a fan speed."
+    },
+    "holiday_field_required": {
+      "message": "The {field} field is required for this holiday mode."
+    },
+    "holiday_end_before_start": {
+      "message": "The holiday end date is before its start date. Choose an end date on or after the start date."
+    }
+  },
+  "services": {
+    "start_party": {
+      "name": "Start party mode",
+      "description": "Start the party program on the fan. The duration and the fan stage keep the controller's current values when left out.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "How long the party program runs, in minutes."
+        },
+        "fan_stage": {
+          "name": "Fan stage",
+          "description": "The fan stage the party program runs at."
+        }
+      }
+    },
+    "start_quiet": {
+      "name": "Start quiet mode",
+      "description": "Start the quiet program on the fan. The duration and the fan stage keep the controller's current values when left out.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "How long the quiet program runs, in minutes."
+        },
+        "fan_stage": {
+          "name": "Fan stage",
+          "description": "The fan stage the quiet program runs at."
+        }
+      }
+    },
+    "set_holiday": {
+      "name": "Set holiday program",
+      "description": "Program the holiday schedule and activate it, or switch the holiday program off with the off mode.",
+      "fields": {
+        "mode": {
+          "name": "Mode",
+          "description": "Off switches the holiday program off; interval and constant program and activate a schedule."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day of the holiday program."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day of the holiday program."
+        },
+        "fan_stage": {
+          "name": "Fan stage",
+          "description": "The fan stage the holiday program runs at."
+        },
+        "interval_hours": {
+          "name": "Interval",
+          "description": "For the interval mode: how often the program repeats, in hours."
+        },
+        "on_minutes": {
+          "name": "On time",
+          "description": "For the interval mode: how long each run lasts, in minutes."
+        }
+      }
+    }
+  },
+  "selector": {
+    "holiday_mode": {
+      "options": {
+        "off": "Off",
+        "interval": "Interval",
+        "constant": "Constant"
+      }
     }
   },
   "entity": {

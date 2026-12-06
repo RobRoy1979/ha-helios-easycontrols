@@ -12,19 +12,26 @@ from typing import TYPE_CHECKING
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 
 from pyeasycontrols import EasyControlsClient
 from pyeasycontrols.exceptions import EasyControlsError
 
-from .const import CONF_HOST, CONF_PORT, DEFAULT_PORT
+from .const import CONF_HOST, CONF_PORT, DEFAULT_PORT, DOMAIN
 from .coordinator import HeliosCoordinator
+from .services import async_setup_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.typing import ConfigType
 
 _LOGGER = logging.getLogger(__name__)
 
 type HeliosConfigEntry = ConfigEntry[HeliosCoordinator]
+
+#: The integration is configured only through config entries; the top-level
+#: setup exists solely to register the integration's services once.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -35,6 +42,12 @@ PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.SWITCH,
 ]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001 - HA setup API
+    """Set up the integration: register its services once for all entries."""
+    await async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> bool:

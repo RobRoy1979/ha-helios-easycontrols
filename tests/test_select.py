@@ -148,34 +148,47 @@ async def test_humidity_only_fan_creates_humidity_control(hass: HomeAssistant) -
         assert _find(hass, entry.entry_id, "voc_control") is None
 
 
-async def test_control_mode_write_and_immediate_update(hass: HomeAssistant) -> None:
-    """Choosing an option writes the control mode and the state follows."""
-    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00128": "800"})
+@pytest.mark.parametrize(
+    ("select_key", "variable"),
+    [("humidity_control", "v00033"), ("co2_control", "v00037"), ("voc_control", "v00040")],
+)
+async def test_control_mode_write_and_immediate_update(
+    hass: HomeAssistant, select_key: str, variable: str
+) -> None:
+    """Choosing an option writes the select's own control variable.
+
+    The fan has all three sensor kinds fitted, so all three selects
+    exist; each one must write (and re-read) its own variable - a VOC
+    select writing v00037 would corrupt the CO2 control.
+    """
+    fan = FakeEasyControls(
+        {"v00000": "KWL EC 300W R", "v00111": "45", "v00128": "800", "v00136": "100"}
+    )
     async with fan:
         entry = _entry(hass, fan)
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
-        entity_id = _control_entity_id(hass, entry, "co2_control")
+        entity_id = _control_entity_id(hass, entry, select_key)
 
         fan.commands.clear()
         await _call(hass, entity_id, "stepped")
-        assert "v00037=1" in fan.write_commands
+        assert fan.write_commands == [f"{variable}=1"]
         # The targeted refresh re-reads the control variable only.
-        assert set(fan.read_commands) <= {"v00037"}
+        assert set(fan.read_commands) <= {variable}
         state = hass.states.get(entity_id)
         assert state is not None
         assert state.state == "stepped"
 
         fan.commands.clear()
         await _call(hass, entity_id, "stepless")
-        assert "v00037=2" in fan.write_commands
+        assert fan.write_commands == [f"{variable}=2"]
         state = hass.states.get(entity_id)
         assert state is not None
         assert state.state == "stepless"
 
         fan.commands.clear()
         await _call(hass, entity_id, "off")
-        assert "v00037=0" in fan.write_commands
+        assert fan.write_commands == [f"{variable}=0"]
         state = hass.states.get(entity_id)
         assert state is not None
         assert state.state == "off"

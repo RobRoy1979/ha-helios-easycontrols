@@ -1,0 +1,84 @@
+start_party:
+  target:
+    entity:
+      integration: helios_easycontrols
+      domain: fan
+  fields:
+    duration:
+      example: 120
+      selector:
+        number:
+          min: 5
+          max: 180
+          step: 5
+          unit_of_measurement: min
+          mode: box
+    fan_stage:
+      example: 4
+      selector:
+        number:
+          min: 0
+          max: 4
+          mode: slider
+
+start_quiet:
+  target:
+    entity:
+      integration: helios_easycontrols
+      domain: fan
+  fields:
+    duration:
+      example: 90
+      selector:
+        number:
+          min: 5
+          max: 180
+          step: 5
+          unit_of_measurement: min
+          mode: box
+    fan_stage:
+      example: 1
+      selector:
+        number:
+          min: 0
+          max: 4
+          mode: slider
+
+set_holiday:
+  target:
+    entity:
+      integration: helios_easycontrols
+      domain: fan
+  fields:
+    mode:
+      required: true
+      selector:
+        select:
+          translation_key: holiday_mode
+    start_date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    fan_stage:
+      selector:
+        number:
+          min: 1
+          max: 4
+          mode: slider
+    interval_hours:
+      selector:
+        number:
+          min: 1
+          max: 24
+          unit_of_measurement: h
+          mode: box
+    on_minutes:
+      selector:
+        number:
+          min: 5
+          max: 300
+          step: 5
+          unit_of_measurement: min
+          mode: box

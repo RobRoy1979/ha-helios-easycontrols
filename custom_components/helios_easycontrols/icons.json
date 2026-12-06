@@ -129,5 +129,16 @@
         "default": "mdi:filter-alert"
       }
     }
+  },
+  "services": {
+    "start_party": {
+      "service": "mdi:party-popper"
+    },
+    "start_quiet": {
+      "service": "mdi:sleep"
+    },
+    "set_holiday": {
+      "service": "mdi:beach"
+    }
   }
 }

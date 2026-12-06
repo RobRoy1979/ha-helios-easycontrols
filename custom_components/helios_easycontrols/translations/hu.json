@@ -76,6 +76,81 @@
     },
     "turn_off_not_allowed": {
       "message": "A szellőztető legkisebb fokozata {minimum}, ezért nem kapcsolható ki. Állítsd 0-ra a legkisebb fokozatot az easyControls webes felületén, vagy válassz fokozatot."
+    },
+    "holiday_field_required": {
+      "message": "Ehhez a szabadságprogram-módhoz meg kell adni ezt a mezőt is: {field}."
+    },
+    "holiday_end_before_start": {
+      "message": "A szabadságprogram záró dátuma korábbi, mint a kezdő dátuma. Válassz záró dátumot, ami nem előzi meg a kezdő dátumot."
+    }
+  },
+  "services": {
+    "start_party": {
+      "name": "Party üzemmód indítása",
+      "description": "Elindítja a party programot. Ha az időtartamot vagy a fokozatot nem adod meg, a szellőztetőn beállított értékek érvényesek.",
+      "fields": {
+        "duration": {
+          "name": "Időtartam",
+          "description": "Meddig fusson a party program, percben."
+        },
+        "fan_stage": {
+          "name": "Fokozat",
+          "description": "A party program fokozata."
+        }
+      }
+    },
+    "start_quiet": {
+      "name": "Csendes üzemmód indítása",
+      "description": "Elindítja a csendes üzemmódot. Ha az időtartamot vagy a fokozatot nem adod meg, a szellőztetőn beállított értékek érvényesek.",
+      "fields": {
+        "duration": {
+          "name": "Időtartam",
+          "description": "Meddig fusson a csendes üzemmód, percben."
+        },
+        "fan_stage": {
+          "name": "Fokozat",
+          "description": "A csendes üzemmód fokozata."
+        }
+      }
+    },
+    "set_holiday": {
+      "name": "Szabadságprogram beállítása",
+      "description": "Beállítja és elindítja a szabadságprogramot, vagy „Ki” móddal kikapcsolja.",
+      "fields": {
+        "mode": {
+          "name": "Mód",
+          "description": "„Ki”: kikapcsolja a szabadságprogramot. „Szakaszos” és „Folyamatos”: beállítja és elindítja."
+        },
+        "start_date": {
+          "name": "Kezdő dátum",
+          "description": "A szabadságprogram első napja."
+        },
+        "end_date": {
+          "name": "Záró dátum",
+          "description": "A szabadságprogram utolsó napja."
+        },
+        "fan_stage": {
+          "name": "Fokozat",
+          "description": "A szabadságprogram fokozata."
+        },
+        "interval_hours": {
+          "name": "Időköz",
+          "description": "Szakaszos módban ennyi óránként indul el a szellőztetés."
+        },
+        "on_minutes": {
+          "name": "Bekapcsolási idő",
+          "description": "Szakaszos módban ennyi percig tart egy indítás."
+        }
+      }
+    }
+  },
+  "selector": {
+    "holiday_mode": {
+      "options": {
+        "off": "Ki",
+        "interval": "Szakaszos",
+        "constant": "Folyamatos"
+      }
     }
   },
   "entity": {

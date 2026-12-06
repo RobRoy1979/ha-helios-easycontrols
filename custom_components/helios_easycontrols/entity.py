@@ -64,7 +64,7 @@ def raw_int(snapshot: Snapshot, name: str) -> int | None:
         return None
 
 
-def _sensor_kind_exists(slots: tuple[str, ...]) -> Callable[[HeliosCoordinator], bool]:
+def sensor_kind_exists(slots: tuple[str, ...]) -> Callable[[HeliosCoordinator], bool]:
     """Build the exists_fn of a demand-control entity (set point or select).
 
     The entity only matters while the fan has at least one external

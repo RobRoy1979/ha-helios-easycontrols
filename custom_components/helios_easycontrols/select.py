@@ -27,7 +27,7 @@ from .const import (
     EXTERNAL_VOC_SENSORS,
     OPERATING_MODE_VARIABLES,
 )
-from .entity import HeliosEntity, _sensor_kind_exists, raw_int
+from .entity import HeliosEntity, raw_int, sensor_kind_exists
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -134,7 +134,7 @@ def _control_mode_description(
         value_fn=_control_mode_state(variable),
         refresh_variables=(variable,),
         write_fn=_write_control_mode(variable),
-        exists_fn=_sensor_kind_exists(slots),
+        exists_fn=sensor_kind_exists(slots),
     )
 
 

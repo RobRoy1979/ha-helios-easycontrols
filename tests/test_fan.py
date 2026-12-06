@@ -28,13 +28,16 @@ from .test_init import _entry
 from .test_sensor import _find
 
 #: Every ``exceptions`` key the integration raises: the four mapped in
-#: ``entity._async_execute`` plus the fan's stage-0 refusal.
+#: ``entity._async_execute``, the fan's stage-0 refusal and the two
+#: holiday service field checks.
 RAISED_EXCEPTION_KEYS = (
     "value_out_of_range",
     "read_only",
     "command_failed",
     "refresh_failed",
     "turn_off_not_allowed",
+    "holiday_field_required",
+    "holiday_end_before_start",
 )
 
 

@@ -6,9 +6,7 @@
 # the reason it does not apply to this integration).
 rules:
   # Bronze
-  action-setup:
-    status: todo
-    comment: Phase 3 registers the start_party, start_quiet and set_holiday services.
+  action-setup: done
   appropriate-polling: done
   brands:
     status: todo
@@ -48,9 +46,7 @@ rules:
   unique-config-entry: done
 
   # Silver
-  action-exceptions:
-    status: todo
-    comment: Phase 3 raises ServiceValidationError from the services.
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters:
     status: todo

@@ -12,6 +12,7 @@ writing the stage.
 
 from __future__ import annotations
 
+import logging
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -23,12 +24,17 @@ from homeassistant.components.fan.const import FanEntityFeature
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util.percentage import percentage_to_ranged_value, ranged_value_to_percentage
 
-from pyeasycontrols import EasyControlsClient, OperatingMode
+from pyeasycontrols import EasyControlsClient, HolidayMode, OperatingMode
+from pyeasycontrols.exceptions import EasyControlsError
 
 from .const import DOMAIN, FAN_VARIABLES
 from .entity import HeliosEntity
+from .services import catalog_range
 
 if TYPE_CHECKING:
+    from datetime import date
+    from typing import NoReturn
+
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -36,6 +42,8 @@ if TYPE_CHECKING:
 
     from . import HeliosConfigEntry
     from .coordinator import HeliosCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 #: Every fan write serialises on the fan's shared Modbus request register.
 PARALLEL_UPDATES = 1
@@ -49,6 +57,21 @@ PRESET_MODES = ("auto", "manual", "party", "quiet")
 
 #: The fan variables re-read after every write (see const.py).
 _REFRESH = FAN_VARIABLES
+
+
+def _raise_missing_holiday_field(field: str) -> NoReturn:
+    """Raise the translated missing-field error of a holiday service call.
+
+    The check runs before any write reaches the controller, so a call
+    that is missing a field the chosen mode needs changes nothing.
+    """
+    msg = f"The {field} field is required for this holiday mode."
+    raise ServiceValidationError(
+        msg,
+        translation_domain=DOMAIN,
+        translation_key="holiday_field_required",
+        translation_placeholders={"field": field},
+    )
 
 
 class HeliosFan(HeliosEntity, FanEntity):
@@ -233,6 +256,120 @@ class HeliosFan(HeliosEntity, FanEntity):
         if snapshot is not None and snapshot.quiet_mode_active:
             await client.stop_quiet()
         await client.set_operating_mode(mode)
+
+    # --- Services --------------------------------------------------------------
+
+    async def async_start_party(
+        self, *, duration: int | None = None, fan_stage: int | None = None
+    ) -> None:
+        """Start the party program through the library.
+
+        The library writes the duration (``v00091``) and the stage
+        (``v00092``) only when given, then activates the program
+        (``v00094``); the fan variables and the two program parameters
+        are re-read so the state follows immediately.
+        """
+        client = self.coordinator.client
+        await self._async_execute(
+            lambda: client.start_party(minutes=duration, stage=fan_stage),
+            (*_REFRESH, "v00091", "v00092"),
+        )
+
+    async def async_start_quiet(
+        self, *, duration: int | None = None, fan_stage: int | None = None
+    ) -> None:
+        """Start the quiet program through the library (see start_party).
+
+        The library writes the duration (``v00096``) and the stage
+        (``v00097``) only when given, then activates the program
+        (``v00099``).
+        """
+        client = self.coordinator.client
+        await self._async_execute(
+            lambda: client.start_quiet(minutes=duration, stage=fan_stage),
+            (*_REFRESH, "v00096", "v00097"),
+        )
+
+    async def async_set_holiday(  # noqa: PLR0913 - the fields mirror the service parameters
+        self,
+        *,
+        mode: str,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        fan_stage: int | None = None,
+        interval_hours: int | None = None,
+        on_minutes: int | None = None,
+    ) -> None:
+        """Program the holiday schedule and activate it, or switch it off.
+
+        The ``off`` mode only writes ``v00601``; the other modes need the
+        mode-specific fields, which are checked here - before any write -
+        with a translated error. A start date in the past is allowed: the
+        controller accepts it, and a program that should have run
+        recently is a legitimate thing to (re)start. In constant mode the
+        interval and the on-time are not taken from the call; see
+        :meth:`_async_constant_holiday_params`. The library writes the
+        mode (``v00601``) last, so a failed write never leaves the fan
+        running a half-programmed schedule.
+        """
+        holiday_mode = HolidayMode[mode.upper()]
+        client = self.coordinator.client
+        if holiday_mode is HolidayMode.OFF:
+            await self._async_execute(lambda: client.write("v00601", 0), ("v00601",))
+            return
+        if start_date is None:
+            _raise_missing_holiday_field("start_date")
+        if end_date is None:
+            _raise_missing_holiday_field("end_date")
+        if fan_stage is None:
+            _raise_missing_holiday_field("fan_stage")
+        if end_date < start_date:
+            msg = "The holiday end date is before its start date."
+            raise ServiceValidationError(
+                msg, translation_domain=DOMAIN, translation_key="holiday_end_before_start"
+            )
+        if holiday_mode is HolidayMode.INTERVAL:
+            if interval_hours is None:
+                _raise_missing_holiday_field("interval_hours")
+            if on_minutes is None:
+                _raise_missing_holiday_field("on_minutes")
+            interval, on = interval_hours, on_minutes
+        else:
+            interval, on = await self._async_constant_holiday_params()
+        await self._async_execute(
+            lambda: client.set_holiday(
+                int(holiday_mode), start_date, end_date, fan_stage, interval, on
+            ),
+            ("v00601",),
+        )
+
+    async def _async_constant_holiday_params(self) -> tuple[int, int]:
+        """Return the interval hours and on-minutes for constant mode.
+
+        Constant mode does not take these two values from the service
+        call: the controller's current ``v00605``/``v00606`` values are
+        used when they can be read, and the catalog minimum when they
+        cannot. An unreadable value here is not fatal - if the fan is
+        unreachable, the mode write itself fails with a translated error.
+        """
+        client = self.coordinator.client
+        values: list[int] = []
+        for name in ("v00605", "v00606"):
+            raw: str | None = None
+            try:
+                raw = await client.read(name)
+            except EasyControlsError as err:
+                _LOGGER.warning("Could not read %s for the constant holiday program: %s", name, err)
+            value: int | None = None
+            if raw is not None:
+                try:
+                    value = int(raw)
+                except ValueError:
+                    _LOGGER.warning("%s has an unparseable value: %r", name, raw)
+            # The catalog ranges these variables as integers; the int()
+            # narrows the catalog's int-or-float type for the write.
+            values.append(value if value is not None else int(catalog_range(name)[0]))
+        return values[0], values[1]
 
 
 async def async_setup_entry(

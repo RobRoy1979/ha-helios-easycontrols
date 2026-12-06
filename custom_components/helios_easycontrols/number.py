@@ -32,7 +32,7 @@ from homeassistant.const import (
 from pyeasycontrols import get_variable
 
 from .const import EXTERNAL_CO2_SENSORS, EXTERNAL_HUMIDITY_SENSORS, EXTERNAL_VOC_SENSORS
-from .entity import HeliosEntity, _sensor_kind_exists, raw_float, raw_int
+from .entity import HeliosEntity, raw_float, raw_int, sensor_kind_exists
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -168,20 +168,20 @@ NUMBER_DESCRIPTIONS: tuple[HeliosNumberEntityDescription, ...] = (
         variable="v00034",
         unit=PERCENTAGE,
         device_class=NumberDeviceClass.HUMIDITY,
-        exists_fn=_sensor_kind_exists(EXTERNAL_HUMIDITY_SENSORS),
+        exists_fn=sensor_kind_exists(EXTERNAL_HUMIDITY_SENSORS),
     ),
     _number_description(
         key="co2_set_point",
         variable="v00038",
         unit=UnitOfRatio.PARTS_PER_MILLION,
         device_class=NumberDeviceClass.CO2,
-        exists_fn=_sensor_kind_exists(EXTERNAL_CO2_SENSORS),
+        exists_fn=sensor_kind_exists(EXTERNAL_CO2_SENSORS),
     ),
     _number_description(
         key="voc_set_point",
         variable="v00041",
         unit=UnitOfRatio.PARTS_PER_MILLION,
-        exists_fn=_sensor_kind_exists(EXTERNAL_VOC_SENSORS),
+        exists_fn=sensor_kind_exists(EXTERNAL_VOC_SENSORS),
     ),
     # The filter change interval is an installation parameter too.
     _number_description(
