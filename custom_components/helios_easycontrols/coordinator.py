@@ -81,6 +81,10 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         self.device_info = device_info
         #: Optional sensor variables whose first read returned a value.
         self.optional_variables: frozenset[str] = frozenset()
+        #: Whether the optional-sensor probe has run. It is keyed on this
+        #: flag, not on the cycle number: a cycle that fails before the
+        #: probe must not lock the probe out.
+        self._probed = False
         self._cycle = 0
         self._slow_every = int(entry.options.get(CONF_SLOW_REFRESH_EVERY, SLOW_REFRESH_CYCLES))
         self._last_slow: dict[str, str | None] = {}
@@ -114,6 +118,15 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
             bit_strings = self._bitstring_variables(values)
             if bit_strings:
                 values.update(await self.client.read_many(bit_strings))
+            if not self._probed:
+                # Probe the optional sensors from the fast values, before
+                # the slow read: a sensor that answered a value exists and
+                # gets entities, and this cycle's slow read can then skip
+                # the names of the absent sensors (~250 ms each).
+                self.optional_variables = frozenset(
+                    name for name in OPTIONAL_SENSOR_VARIABLES if values.get(name) is not None
+                )
+                self._probed = True
             slow = dict(self._last_slow)
             if (self._cycle - 1) % self._slow_every == 0:
                 fresh = await self.client.read_many(self._slow_cycle_variables())
@@ -128,12 +141,6 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         await self._async_track_recovery()
         if slow_read:
             await self._async_check_clock(snapshot)
-        if self._cycle == 1:
-            # Probe the optional sensors once: a sensor that answered a
-            # value on the first read exists and gets entities.
-            self.optional_variables = frozenset(
-                name for name in OPTIONAL_SENSOR_VARIABLES if snapshot.raw.get(name) is not None
-            )
         if self._was_unavailable:
             self._was_unavailable = False
             _LOGGER.info(
@@ -250,12 +257,12 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
     def _fast_cycle_variables(self) -> list[str]:
         """Fast variables of this cycle, filtered by the sensor probe.
 
-        The first cycle reads every optional sensor so the probe can find
-        the fitted ones; later cycles read only the base set plus the
-        optional sensors that exist (an absent sensor answers ``-`` on
-        every read, which would waste ~250 ms each).
+        Until the probe has run, every optional sensor is read so the
+        probe can find the fitted ones; later cycles read only the base
+        set plus the optional sensors that exist (an absent sensor
+        answers ``-`` on every read, which would waste ~250 ms each).
         """
-        if self._cycle == 1:
+        if not self._probed:
             return [*FAST_VARIABLES, *OPTIONAL_HEATER_SENSORS, *EXTERNAL_SENSOR_VALUES]
         variables = list(FAST_VARIABLES)
         variables += [name for name in OPTIONAL_HEATER_SENSORS if name in self.optional_variables]
@@ -265,13 +272,12 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
     def _slow_cycle_variables(self) -> list[str]:
         """Slow variables of this cycle, filtered by the sensor probe.
 
-        The first cycle reads every external sensor name; later slow
-        cycles read the settings plus the names of the fitted sensors
-        only. Names answer even without a sensor, so they carry no
-        presence information and are only useful for fitted sensors.
+        The settings plus the names of the fitted sensors only, on every
+        slow cycle including the first one: the probe runs in the fast
+        read of the same cycle, before this list is used. Names answer
+        even without a sensor, so they carry no presence information and
+        are only useful for fitted sensors.
         """
-        if self._cycle == 1:
-            return [*SLOW_VARIABLES, *EXTERNAL_SENSOR_NAME_VARIABLES]
         present_names = {
             name
             for value, name in EXTERNAL_SENSOR_NAME_BY_VALUE.items()
@@ -307,11 +313,13 @@ class HeliosCoordinator(DataUpdateCoordinator[Snapshot]):
         """Re-read only ``names`` and push an updated snapshot.
 
         Used right after a write so the affected entities show the new
-        value without waiting for the next full cycle. Values that read
-        back as ``None`` (sensor not fitted) keep their previous raw entry.
-        Library errors propagate to the caller, which owns the write.
+        value without waiting for the next full cycle. What the fan
+        answers is stored as it is, ``None`` included: a variable that
+        now reads back as missing (``-``) becomes ``None`` here, exactly
+        like in a full cycle, instead of keeping a stale value. Library
+        errors propagate to the caller, which owns the write.
         """
         values = await self.client.read_many(list(names))
         merged: dict[str, str | None] = dict(self.data.raw) if self.data is not None else {}
-        merged.update((name, value) for name, value in values.items() if value is not None)
+        merged.update(values)
         self.async_set_updated_data(Snapshot.from_values(merged))

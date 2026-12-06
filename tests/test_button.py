@@ -126,6 +126,28 @@ async def test_clear_error_writes_and_updates_sensors(
     assert error_count_state.attributes["active_bits"] == []
 
 
+async def test_clear_error_bit_string_that_reads_back_missing(
+    hass: HomeAssistant, fake_fan: FakeEasyControls
+) -> None:
+    """A bit string that answers ``-`` after the press becomes ``None``.
+
+    The targeted refresh stores what the fan answers, so a fault bit
+    string that has gone missing does not keep the bits of the fault the
+    press just cleared (a full cycle would not keep them either).
+    """
+    fake_fan.values["v01300"] = "1"
+    fake_fan.values["v01303"] = "00000000000000000000000000000001"
+    entry, coordinator = await _setup(hass, fake_fan)
+    assert coordinator.data.raw.get("v01303") is not None
+
+    # The real fan stops answering the bit string once the fault is gone.
+    fake_fan.values["v01300"] = "0"
+    fake_fan.values["v01303"] = "-"
+    await _press(hass, _entity_id(hass, entry, "clear_error"))
+
+    assert coordinator.data.raw["v01303"] is None
+
+
 async def test_sync_clock_writes_frozen_time(
     hass: HomeAssistant, fake_fan: FakeEasyControls, freezer: FrozenDateTimeFactory
 ) -> None:

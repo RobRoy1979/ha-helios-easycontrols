@@ -10,12 +10,15 @@ from custom_components.helios_easycontrols.const import (
     EXTERNAL_SENSOR_NAME_VARIABLES,
     OPTIONAL_SENSOR_VARIABLES,
 )
+from custom_components.helios_easycontrols.coordinator import HeliosCoordinator
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from pyeasycontrols import EasyControlsClient
 from pyeasycontrols.testing import FakeEasyControls
 
 from .test_init import _entry
+from .test_sensor import _find, _state
 
 
 async def test_slow_group_only_every_nth_cycle(
@@ -149,6 +152,63 @@ async def test_optional_sensor_detection_absent(
     assert entry.runtime_data.optional_variables == frozenset()
 
 
+async def test_first_cycle_reads_only_the_fitted_sensor_names(hass: HomeAssistant) -> None:
+    """The first cycle probes from the fast values before its slow read.
+
+    A name answers even without a sensor (~250 ms each), so the first
+    cycle's slow read asks only for the name of a fitted sensor; the
+    fitted entity still carries the controller's stored name.
+    """
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00111": "45.0", "v01071": "Living room"})
+    async with fan:
+        entry = _entry(hass, fan)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        read = set(fan.read_commands)
+        # The probe reads every external value slot on the first fast
+        # read, but only the fitted slot's name is read in the slow read.
+        assert {"v00111", "v00143", "v01071"} <= read
+        assert not read & (set(EXTERNAL_SENSOR_NAME_VARIABLES) - {"v01071"})
+        # The fitted sensor's entity carries the controller's name.
+        humidity = _find(hass, entry.entry_id, "external_humidity_1")
+        assert humidity is not None
+        state = hass.states.get(humidity.entity_id)
+        assert state is not None
+        assert state.attributes["friendly_name"].endswith("Living room humidity")
+
+
+async def test_probe_runs_on_the_next_cycle_after_a_failed_first_cycle(hass: HomeAssistant) -> None:
+    """A cycle that fails before the probe must not lock the probe out.
+
+    The probe is keyed on its own flag, not on the cycle number (the
+    cycle counter increments before the read, so a failed first cycle
+    would otherwise never be probed).
+    """
+    fan = FakeEasyControls({"v00000": "KWL EC 300W R", "v00111": "45.0", "v01071": "Living room"})
+    async with fan:
+        entry = _entry(hass, fan, **{CONF_SLOW_REFRESH_EVERY: 2})
+        client = EasyControlsClient(fan.host, fan.port)
+        device_info = await client.get_device_info()
+        coordinator = HeliosCoordinator(hass, entry, client, device_info)
+        try:
+            fan.exception_code_once = 5
+            with pytest.raises(UpdateFailed):
+                await coordinator._async_update_data()  # cycle 1 fails
+            assert coordinator.optional_variables == frozenset()
+
+            fan.commands.clear()
+            await coordinator._async_update_data()  # cycle 2: probes
+            assert coordinator.optional_variables == frozenset({"v00111"})
+
+            fan.commands.clear()
+            await coordinator._async_update_data()  # cycle 3: slow read
+            read = set(fan.read_commands)
+            assert "v01071" in read
+            assert not read & (set(EXTERNAL_SENSOR_NAME_VARIABLES) - {"v01071"})
+        finally:
+            await client.aclose()
+
+
 async def test_update_failed_and_recovery(
     hass: HomeAssistant, fake_fan: FakeEasyControls, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -204,10 +264,15 @@ async def test_connection_recovery_logged_once(
     assert len(recoveries) == 1
 
 
-async def test_targeted_refresh_keeps_previous_value_when_none(
+async def test_targeted_refresh_stores_a_missing_value(
     hass: HomeAssistant, fake_fan: FakeEasyControls
 ) -> None:
-    """A re-read answering ``-`` (None) must not wipe the previous raw value."""
+    """A re-read answering ``-`` (None) replaces the previous raw value.
+
+    A targeted refresh stores what the fan answers, ``None`` included,
+    exactly like a full cycle: a variable that has gone missing must not
+    keep a stale value.
+    """
     entry = _entry(hass, fake_fan)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -217,4 +282,7 @@ async def test_targeted_refresh_keeps_previous_value_when_none(
     assert previous is not None
     fake_fan.values["v00104"] = "-"
     await coordinator.async_refresh_variables(["v00104"])
-    assert coordinator.data.raw["v00104"] == previous
+    assert coordinator.data.raw["v00104"] is None
+    await hass.async_block_till_done()
+    # The outdoor temperature entity shows unknown, not the old value.
+    assert _state(hass, entry.entry_id, "outdoor_temperature") == "unknown"
