@@ -40,7 +40,7 @@ from .const import (
     EXTERNAL_TEMPERATURE_SENSORS,
     EXTERNAL_VOC_SENSORS,
 )
-from .entity import HeliosEntity
+from .entity import MISSING_ANSWER, HeliosEntity, raw_float, raw_int
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -68,10 +68,6 @@ _MINUTES_PER_HOUR = 60
 #: recovery efficiency is not meaningful; the sensor reports unknown then.
 _MIN_EFFICIENCY_DELTA_K = 3.0
 
-#: The value the device reports for a sensor that is fitted but not reading
-#: (a missing sensor answers ``-``, which the protocol layer maps to None).
-_MISSING = "-"
-
 
 @dataclass(kw_only=True, frozen=True)
 class HeliosSensorEntityDescription(SensorEntityDescription):
@@ -86,35 +82,6 @@ class HeliosSensorEntityDescription(SensorEntityDescription):
     exists_fn: Callable[[HeliosCoordinator], bool] = lambda _coordinator: True
     name_variable: str | None = None
     attributes_fn: Callable[[Snapshot], dict[str, Any]] | None = None
-
-
-def _raw_float(snapshot: Snapshot, name: str) -> float | None:
-    """Return a raw variable value as float, or None.
-
-    None covers a missing variable, the ``-`` answer of an unfitted sensor
-    and an unparseable value: a garbage answer makes the sensor unknown
-    instead of breaking the state write with an exception.
-    """
-    raw = snapshot.raw.get(name)
-    if raw is None or raw == _MISSING:
-        return None
-    try:
-        return float(raw)
-    except ValueError:
-        _LOGGER.warning("Variable %s has an unparseable value: %r", name, raw)
-        return None
-
-
-def _raw_int(snapshot: Snapshot, name: str) -> int | None:
-    """Return a raw variable value as int, or None (see :func:`_raw_float`)."""
-    raw = snapshot.raw.get(name)
-    if raw is None or raw == _MISSING:
-        return None
-    try:
-        return int(float(raw))
-    except ValueError:
-        _LOGGER.warning("Variable %s has an unparseable value: %r", name, raw)
-        return None
 
 
 def _minutes_to_days(minutes: int | None) -> float | None:
@@ -174,7 +141,7 @@ def _active_bits(snapshot: Snapshot, count_var: str, bits_var: str) -> list[int]
     missing or not a 0/1 string makes the attribute unknown (None) instead
     of wrong.
     """
-    count = _raw_int(snapshot, count_var)
+    count = raw_int(snapshot, count_var)
     if count is not None and count <= 0:
         return []
     raw = snapshot.raw.get(bits_var)
@@ -209,7 +176,7 @@ def _stored_sensor_name(snapshot: Snapshot | None, name_variable: str) -> str | 
     if snapshot is None:
         return None
     raw = snapshot.raw.get(name_variable)
-    if raw is None or not raw.strip() or raw == _MISSING:
+    if raw is None or not raw.strip() or raw == MISSING_ANSWER:
         return None
     return raw
 
@@ -219,7 +186,7 @@ def _external_value_fn(variable: str) -> Callable[[Snapshot], float | None]:
 
     def value_fn(snapshot: Snapshot) -> float | None:
         """Return the slot's measurement, or None."""
-        return _raw_float(snapshot, variable)
+        return raw_float(snapshot, variable)
 
     return value_fn
 
@@ -304,7 +271,7 @@ SENSOR_DESCRIPTIONS: tuple[HeliosSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda snapshot: _raw_float(snapshot, "v00108"),
+        value_fn=lambda snapshot: raw_float(snapshot, "v00108"),
         exists_fn=_optional_variable_exists("v00108"),
     ),
     HeliosSensorEntityDescription(
@@ -313,7 +280,7 @@ SENSOR_DESCRIPTIONS: tuple[HeliosSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda snapshot: _raw_float(snapshot, "v00146"),
+        value_fn=lambda snapshot: raw_float(snapshot, "v00146"),
         exists_fn=_optional_variable_exists("v00146"),
     ),
     HeliosSensorEntityDescription(
@@ -322,7 +289,7 @@ SENSOR_DESCRIPTIONS: tuple[HeliosSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda snapshot: _raw_float(snapshot, "v00110"),
+        value_fn=lambda snapshot: raw_float(snapshot, "v00110"),
         exists_fn=_optional_variable_exists("v00110"),
     ),
     HeliosSensorEntityDescription(
@@ -375,7 +342,7 @@ SENSOR_DESCRIPTIONS: tuple[HeliosSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.DAYS,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda snapshot: _minutes_to_days(_raw_int(snapshot, "v01033")),
+        value_fn=lambda snapshot: _minutes_to_days(raw_int(snapshot, "v01033")),
     ),
     HeliosSensorEntityDescription(
         key="supply_fan_operating_time",

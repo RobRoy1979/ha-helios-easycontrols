@@ -12,13 +12,12 @@ from typing import Any
 
 from custom_components.helios_easycontrols.const import CONF_SLOW_REFRESH_EVERY
 from custom_components.helios_easycontrols.coordinator import HeliosCoordinator
+from custom_components.helios_easycontrols.entity import raw_float, raw_int
 from custom_components.helios_easycontrols.sensor import (
     _active_bits,
     _heat_recovery_efficiency,
     _minutes_to_days,
     _minutes_to_hours,
-    _raw_float,
-    _raw_int,
 )
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
@@ -63,14 +62,17 @@ EXPECTED_KEYS = frozenset(
 
 
 def _find(hass: HomeAssistant, entry_id: str, key: str) -> er.RegistryEntry | None:
-    """Return the registry entry of one sensor, or None when absent.
+    """Return the registry entry of one entity, or None when absent.
 
-    The match is on the unique-id suffix: a fan without a MAC address (the
-    hand-made test fan) gets its entities under a different identity prefix.
+    The unique id is ``{identity}_{key}`` and the identity (MAC, serial
+    number or host) never contains an underscore, so the key is the part
+    after the first one. A plain suffix match would not do: the number
+    platform's ``bypass_outdoor_temperature`` key ends with the sensor's
+    ``outdoor_temperature`` key.
     """
     registry = er.async_get(hass)
     for entity in er.async_entries_for_config_entry(registry, entry_id):
-        if entity.unique_id is not None and entity.unique_id.endswith(f"_{key}"):
+        if entity.unique_id is not None and entity.unique_id.split("_", 1)[1:] == [key]:
             return entity
     return None
 
@@ -253,11 +255,11 @@ def test_minutes_to_days() -> None:
 def test_raw_value_parsing_does_not_raise() -> None:
     """An unparseable raw value makes the sensor unknown, not an exception."""
     snapshot = Snapshot.from_values({"v00108": "garbage", "v01033": "12x"})
-    assert _raw_float(snapshot, "v00108") is None
-    assert _raw_int(snapshot, "v01033") is None
+    assert raw_float(snapshot, "v00108") is None
+    assert raw_int(snapshot, "v01033") is None
     # A variable the fan did not answer at all behaves the same way.
-    assert _raw_float(snapshot, "v00104") is None
-    assert _raw_int(snapshot, "v00104") is None
+    assert raw_float(snapshot, "v00104") is None
+    assert raw_int(snapshot, "v00104") is None
 
 
 def test_minutes_to_hours() -> None:

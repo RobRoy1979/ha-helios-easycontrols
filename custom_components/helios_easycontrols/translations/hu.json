@@ -102,6 +102,52 @@
         }
       }
     },
+    "switch": {
+      "party_mode": {
+        "name": "Party üzemmód"
+      },
+      "quiet_mode": {
+        "name": "Csendes üzemmód"
+      },
+      "pre_heater": {
+        "name": "Előfűtés"
+      }
+    },
+    "number": {
+      "party_duration": {
+        "name": "Party időtartama"
+      },
+      "party_stage": {
+        "name": "Party fokozata"
+      },
+      "quiet_duration": {
+        "name": "Csendes üzemmód időtartama"
+      },
+      "quiet_stage": {
+        "name": "Csendes üzemmód fokozata"
+      },
+      "comfort_temperature": {
+        "name": "Komforthőmérséklet"
+      },
+      "bypass_room_temperature": {
+        "name": "Bypass helyiség-hőmérséklete"
+      },
+      "bypass_outdoor_temperature": {
+        "name": "Bypass legalacsonyabb külső hőmérséklete"
+      },
+      "humidity_set_point": {
+        "name": "Páratartalom célértéke"
+      },
+      "co2_set_point": {
+        "name": "CO2 célértéke"
+      },
+      "voc_set_point": {
+        "name": "VOC célértéke"
+      },
+      "filter_interval": {
+        "name": "Szűrőcsere-időköz"
+      }
+    },
     "sensor": {
       "outdoor_temperature": {
         "name": "Külső levegő hőmérséklete"

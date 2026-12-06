@@ -25,7 +25,43 @@ from .coordinator import HeliosCoordinator
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Iterable
 
+    from pyeasycontrols import Snapshot
+
 _LOGGER = logging.getLogger(__name__)
+
+#: The value the device reports for a sensor that is fitted but not reading
+#: (a missing sensor answers ``-``, which the protocol layer maps to None).
+MISSING_ANSWER = "-"
+
+
+def raw_float(snapshot: Snapshot, name: str) -> float | None:
+    """Return a raw variable value as float, or None.
+
+    None covers a missing variable, the ``-`` answer of an unfitted sensor
+    and an unparseable value: a garbage answer makes the entity unknown
+    instead of breaking the state write with an exception. Shared by the
+    sensor and the number platform.
+    """
+    raw = snapshot.raw.get(name)
+    if raw is None or raw == MISSING_ANSWER:
+        return None
+    try:
+        return float(raw)
+    except ValueError:
+        _LOGGER.warning("Variable %s has an unparseable value: %r", name, raw)
+        return None
+
+
+def raw_int(snapshot: Snapshot, name: str) -> int | None:
+    """Return a raw variable value as int, or None (see :func:`raw_float`)."""
+    raw = snapshot.raw.get(name)
+    if raw is None or raw == MISSING_ANSWER:
+        return None
+    try:
+        return int(float(raw))
+    except ValueError:
+        _LOGGER.warning("Variable %s has an unparseable value: %r", name, raw)
+        return None
 
 
 class HeliosEntity(CoordinatorEntity[HeliosCoordinator]):

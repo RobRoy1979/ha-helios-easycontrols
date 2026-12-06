@@ -26,9 +26,15 @@ _LOGGER = logging.getLogger(__name__)
 
 type HeliosConfigEntry = ConfigEntry[HeliosCoordinator]
 
-# The switch, number and button platforms are added in the later steps of
-# phase 3.
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.FAN, Platform.SELECT, Platform.SENSOR]
+# The button platform is added in the last step of phase 3.
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.FAN,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HeliosConfigEntry) -> bool:

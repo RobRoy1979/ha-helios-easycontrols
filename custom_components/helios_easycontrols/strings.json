@@ -102,6 +102,52 @@
         }
       }
     },
+    "switch": {
+      "party_mode": {
+        "name": "Party mode"
+      },
+      "quiet_mode": {
+        "name": "Quiet mode"
+      },
+      "pre_heater": {
+        "name": "Pre-heater"
+      }
+    },
+    "number": {
+      "party_duration": {
+        "name": "Party duration"
+      },
+      "party_stage": {
+        "name": "Party fan stage"
+      },
+      "quiet_duration": {
+        "name": "Quiet duration"
+      },
+      "quiet_stage": {
+        "name": "Quiet fan stage"
+      },
+      "comfort_temperature": {
+        "name": "Comfort temperature"
+      },
+      "bypass_room_temperature": {
+        "name": "Bypass room temperature"
+      },
+      "bypass_outdoor_temperature": {
+        "name": "Bypass minimum outdoor temperature"
+      },
+      "humidity_set_point": {
+        "name": "Humidity set point"
+      },
+      "co2_set_point": {
+        "name": "CO2 set point"
+      },
+      "voc_set_point": {
+        "name": "VOC set point"
+      },
+      "filter_interval": {
+        "name": "Filter change interval"
+      }
+    },
     "sensor": {
       "outdoor_temperature": {
         "name": "Outdoor air temperature"

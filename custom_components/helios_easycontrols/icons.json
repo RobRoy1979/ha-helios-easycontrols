@@ -20,6 +20,37 @@
         "default": "mdi:cog"
       }
     },
+    "switch": {
+      "party_mode": {
+        "default": "mdi:party-popper"
+      },
+      "quiet_mode": {
+        "default": "mdi:sleep"
+      },
+      "pre_heater": {
+        "default": "mdi:radiator"
+      }
+    },
+    "number": {
+      "party_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "party_stage": {
+        "default": "mdi:up-down"
+      },
+      "quiet_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "quiet_stage": {
+        "default": "mdi:up-down"
+      },
+      "voc_set_point": {
+        "default": "mdi:air-filter"
+      },
+      "filter_interval": {
+        "default": "mdi:filter"
+      }
+    },
     "sensor": {
       "fan_speed": {
         "default": "mdi:fan"
