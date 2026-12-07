@@ -13,7 +13,7 @@ rules:
     comment: >-
       A custom integration cannot ship its own brand; the logo is to be
       contributed to the home-assistant/brands repository, which happens
-      outside this repository (see docs/progress.md, Phase 4 – Summary).
+      outside this repository (planned after the first release).
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
