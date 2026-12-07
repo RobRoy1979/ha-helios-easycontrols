@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). The protocol library `pyeasycontrols`
 is versioned separately (tags `lib-v*`).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-07
 
 First release.
 
@@ -74,7 +74,7 @@ First release.
 
 - English and Hungarian.
 
-## [lib 0.1.0]
+## [lib 0.1.0] - 2026-12-07
 
 - `EasyControlsClient`: typed async Modbus-TCP client for the easyControls
   text-variable protocol — serialised requests with a per-request timeout and
