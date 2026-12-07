@@ -17,6 +17,7 @@ import probatio
 import pytest
 import yaml
 from custom_components.helios_easycontrols.const import DOMAIN, FAN_VARIABLES
+from custom_components.helios_easycontrols.services import HOLIDAY_MODE_OPTIONS
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
@@ -427,3 +428,15 @@ def test_services_yaml_ranges_match_the_catalog() -> None:
         entry = get_variable(variable)
         assert selector["min"] == entry.minimum, f"{service}.{field} minimum drifted"
         assert selector["max"] == entry.maximum, f"{service}.{field} maximum drifted"
+
+
+def test_services_yaml_holiday_mode_options_match_the_schema() -> None:
+    """The holiday mode selector lists exactly the modes the schema accepts.
+
+    hassfest requires ``options`` on a select selector; the translated labels
+    come from ``selector.holiday_mode`` in the translations.
+    """
+    data = yaml.safe_load(SERVICES_YAML.read_text(encoding="utf-8"))
+    select = data["set_holiday"]["fields"]["mode"]["selector"]["select"]
+    assert tuple(select["options"]) == HOLIDAY_MODE_OPTIONS
+    assert select["translation_key"] == "holiday_mode"

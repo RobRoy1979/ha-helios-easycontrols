@@ -367,12 +367,11 @@
   "issues": {
     "clock_drift": {
       "title": "A szellőztető órája elállítódott",
-      "description": "A szellőztető órája kb. {drift} perccel eltér a Home Assistant idejétől, ezért az időhöz kötött programok (például a szabadságprogram) rossz időpontban futnak. A javítás a szellőztető óráját a Home Assistant aktuális idejére állítja.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "A szellőztető órájának beállítása",
-            "description": "A szellőztető órája a Home Assistant aktuális idejére áll be. Folytatod?"
+            "description": "A szellőztető órája kb. {drift} perccel eltér a Home Assistant idejétől, ezért az időhöz kötött programok (például a szabadságprogram) rossz időpontban futnak. A küldés a szellőztető óráját a Home Assistant aktuális idejére állítja."
           }
         },
         "abort": {

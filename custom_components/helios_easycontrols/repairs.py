@@ -32,9 +32,10 @@ CONFIRM_SCHEMA = probatio.Schema({})
 class ClockDriftFixFlow(RepairsFlow):
     """Fix flow of the clock drift issue: write the HA time to the fan."""
 
-    def __init__(self, entry_id: str) -> None:
-        """Remember which config entry's fan to sync."""
+    def __init__(self, entry_id: str, drift: str) -> None:
+        """Remember which config entry's fan to sync and the drift to show."""
         self._entry_id = entry_id
+        self._drift = drift
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> RepairsFlowResult:  # noqa: ARG002 - HA flow API signature
         """Go straight to the confirmation step."""
@@ -45,7 +46,11 @@ class ClockDriftFixFlow(RepairsFlow):
     ) -> RepairsFlowResult:
         """Show the confirmation form, sync the clock on submit."""
         if user_input is None:
-            return self.async_show_form(step_id="confirm", data_schema=CONFIRM_SCHEMA)
+            return self.async_show_form(
+                step_id="confirm",
+                data_schema=CONFIRM_SCHEMA,
+                description_placeholders={"drift": self._drift},
+            )
         entry = self.hass.config_entries.async_get_entry(self._entry_id)
         if entry is None or entry.state is not ConfigEntryState.LOADED:
             return self.async_abort(reason="entry_not_loaded")
@@ -70,4 +75,6 @@ async def async_create_fix_flow(
     entry_id = (data or {}).get("entry_id")
     if not isinstance(entry_id, str):
         return None
-    return ClockDriftFixFlow(entry_id)
+    # Issues raised before the drift was stored in their data show "?".
+    drift = (data or {}).get("drift")
+    return ClockDriftFixFlow(entry_id, drift if isinstance(drift, str) else "?")

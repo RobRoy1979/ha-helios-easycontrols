@@ -54,6 +54,10 @@ set_holiday:
       required: true
       selector:
         select:
+          options:
+            - "off"
+            - interval
+            - constant
           translation_key: holiday_mode
     start_date:
       selector:

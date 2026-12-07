@@ -107,7 +107,7 @@ async def test_drift_above_threshold_creates_issue(
     assert issue.severity == ir.IssueSeverity.WARNING
     assert issue.translation_key == "clock_drift"
     assert issue.translation_placeholders == {"drift": "30"}
-    assert issue.data == {"entry_id": entry.entry_id}
+    assert issue.data == {"entry_id": entry.entry_id, "drift": "30"}
 
 
 async def test_drift_within_threshold_creates_no_issue(
@@ -262,13 +262,14 @@ async def test_fix_flow_syncs_the_clock(
     entry, _coordinator = await _setup(hass, fake_fan)
 
     flow = await async_create_fix_flow(
-        hass, clock_drift_issue_id(entry.entry_id), {"entry_id": entry.entry_id}
+        hass, clock_drift_issue_id(entry.entry_id), {"entry_id": entry.entry_id, "drift": "120"}
     )
     assert isinstance(flow, ClockDriftFixFlow)
     flow.hass = hass
     result = await flow.async_step_init()
     assert result["type"] == "form"
     assert result["step_id"] == "confirm"
+    assert result["description_placeholders"] == {"drift": "120"}
 
     result = await flow.async_step_confirm({})
     assert result["type"] == "create_entry"
@@ -416,14 +417,19 @@ _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 def _en_issue_placeholders(translation_key: str) -> set[str]:
     """Return the ``{name}`` placeholders used by an issue's English texts.
 
-    The placeholders of the title and the description together are what
-    the coordinator must pass: a name missing there renders literally in
-    the repairs UI.
+    The placeholders of the title, the description and the fix flow's step
+    descriptions together are what the code must pass: a name missing
+    there renders literally in the repairs UI. A fixable issue has no
+    issue-level description (hassfest allows either it or a fix flow).
     """
     texts = json.loads(_EN_TRANSLATIONS.read_text(encoding="utf-8"))["issues"][translation_key]
+    strings = [texts["title"], texts.get("description", "")]
+    strings.extend(
+        step.get("description", "") for step in texts.get("fix_flow", {}).get("step", {}).values()
+    )
     found: set[str] = set()
-    for field in ("title", "description"):
-        found.update(_PLACEHOLDER.findall(texts[field]))
+    for text in strings:
+        found.update(_PLACEHOLDER.findall(text))
     return found
 
 
@@ -448,3 +454,24 @@ async def test_issue_placeholders_match_the_english_texts(
     unreachable = _issue(hass, unreachable_issue_id(entry.entry_id))
     assert unreachable is not None
     assert set(unreachable.translation_placeholders) == _en_issue_placeholders("unreachable")
+
+
+async def test_fix_flow_without_stored_drift_shows_a_question_mark(hass: HomeAssistant) -> None:
+    """An issue raised before the drift was stored in its data still opens."""
+    flow = await async_create_fix_flow(hass, clock_drift_issue_id("x"), {"entry_id": "x"})
+    assert isinstance(flow, ClockDriftFixFlow)
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["description_placeholders"] == {"drift": "?"}
+
+
+def test_fixable_issue_has_no_issue_level_description() -> None:
+    """hassfest rejects a fixable issue with both a description and a fix flow."""
+    for path in (
+        _EN_TRANSLATIONS,
+        _EN_TRANSLATIONS.parent / "hu.json",
+        _EN_TRANSLATIONS.parents[1] / "strings.json",
+    ):
+        issue = json.loads(path.read_text(encoding="utf-8"))["issues"]["clock_drift"]
+        assert "description" not in issue, path.name
+        assert "{drift}" in issue["fix_flow"]["step"]["confirm"]["description"], path.name

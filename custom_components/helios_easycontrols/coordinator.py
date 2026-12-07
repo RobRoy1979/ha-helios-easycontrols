@@ -242,7 +242,7 @@ class HeliosCoordinator(DataUpdateCoordinator[pyeasycontrols.Snapshot]):
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="clock_drift",
                 translation_placeholders={"drift": str(round(drift_minutes))},
-                data={"entry_id": self.config_entry.entry_id},
+                data={"entry_id": self.config_entry.entry_id, "drift": str(round(drift_minutes))},
             )
             self._clock_issue = True
         elif self._clock_issue:

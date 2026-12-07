@@ -367,12 +367,11 @@
   "issues": {
     "clock_drift": {
       "title": "The ventilation fan's clock has drifted",
-      "description": "The clock of the ventilation fan differs from the Home Assistant time by about {drift} minutes, so time-dependent settings (such as the holiday program) run at the wrong times. Fixing it sets the fan's clock to the current Home Assistant time.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "Set the fan's clock",
-            "description": "This sets the clock of the ventilation fan to the current Home Assistant time. Continue?"
+            "description": "The clock of the ventilation fan differs from the Home Assistant time by about {drift} minutes, so time-dependent settings (such as the holiday program) run at the wrong times. Submitting sets the fan's clock to the current Home Assistant time."
           }
         },
         "abort": {
