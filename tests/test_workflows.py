@@ -71,7 +71,7 @@ def test_ci_lint_pins_the_ruff_version() -> None:
         for line in (REPO_ROOT / "requirements_dev.txt").read_text(encoding="utf-8").splitlines()
         if line.startswith("ruff==")
     )
-    step = _steps(_load(CI_WORKFLOW)["lint"], "astral-sh/ruff-action@v3")
+    step = _steps(_load(CI_WORKFLOW)["lint"], "astral-sh/ruff-action@v4.1.0")
     assert step["with"]["version"] == pinned
 
 

@@ -1,11 +1,9 @@
 """Shared fixtures for the integration tests.
 
-The ``pytest-homeassistant-custom-component`` plugin loads its entry point
-for every session: it blocks ``socket.socket`` (the HA test harness default)
-and only loads integrations from ``custom_components`` when the
-``enable_custom_integrations`` fixture is used. Both are re-enabled here for
-the whole test directory: the simulated fan listens on 127.0.0.1, and every
-test sets up the ``helios_easycontrols`` entry.
+The ``pytest-homeassistant`` plugin loads its entry point for every session
+and blocks ``socket.socket`` (the HA test harness default). Sockets are
+re-enabled here for the whole test directory: the simulated fan listens on
+127.0.0.1. Custom integrations load by default.
 """
 
 from __future__ import annotations
@@ -14,18 +12,13 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
-from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from pytest_homeassistant.syrupy import HomeAssistantSnapshotExtension
 from syrupy.assertion import SnapshotAssertion
 
 from pyeasycontrols.testing import FakeEasyControls
 
 #: Recorded values of a KWL EC 300 W R (easyControls 2.26), anonymised.
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "kwl_ec_300w_r.json"
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load the custom_components directory in every test."""
 
 
 @pytest.fixture(autouse=True)

@@ -12,7 +12,7 @@ from custom_components.helios_easycontrols.coordinator import HeliosCoordinator
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from syrupy.assertion import SnapshotAssertion
 
 from pyeasycontrols.testing import FakeEasyControls

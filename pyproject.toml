@@ -97,7 +97,9 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["lib/pyeasycontrols/tests", "tests"]
 asyncio_mode = "auto"
-addopts = "-ra"
+asyncio_default_fixture_loop_scope = "function"
+# respx's own pytest plugin is disabled so Home Assistant installs its httpx alias first.
+addopts = "-ra -p no:respx"
 # Per-test hard limit: a hung socket or a stuck test server fails the run
 # instead of hanging the whole suite. The slowest test needs ~1.5 s.
 timeout = 30

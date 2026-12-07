@@ -1,8 +1,9 @@
 # Development toolchain. Everything listed here is preinstalled in the build
 # container; the file documents the exact versions the gates run with.
-ruff==0.16.10
-mypy==2.4.0
-pytest==9.0.3
-pytest-asyncio==1.4.0
+ruff==0.17.6
+mypy==2.4.1
+pytest==9.2.0
+pytest-asyncio==1.5.0
 pytest-cov==7.1.0
-pytest-homeassistant-custom-component==0.13.371
+pytest-homeassistant==2026.12.0
+pytest-timeout==2.4.0
