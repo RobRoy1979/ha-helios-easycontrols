@@ -11,27 +11,20 @@ rules:
   brands:
     status: todo
     comment: >-
-      Phase 4 (release) contributes a logo to the home-assistant/brands
-      repository; a custom integration cannot ship its own brand.
+      A custom integration cannot ship its own brand; the logo is to be
+      contributed to the home-assistant/brands repository, which happens
+      outside this repository (see docs/progress.md, Phase 4 – Summary).
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
   dependency-transparency: done
-  docs-actions:
-    status: todo
-    comment: Phase 4 documents the services of phase 3 in the README.
+  docs-actions: done
   docs-conditions:
     status: exempt
     comment: This integration registers no conditions.
-  docs-high-level-description:
-    status: todo
-    comment: Phase 4 writes the README.
-  docs-installation-instructions:
-    status: todo
-    comment: Phase 4 writes the README (HACS and manual installation).
-  docs-removal-instructions:
-    status: todo
-    comment: Phase 4 writes the README (removing the integration and its entry).
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
   docs-triggers:
     status: exempt
     comment: This integration registers no triggers.
@@ -48,12 +41,8 @@ rules:
   # Silver
   action-exceptions: done
   config-entry-unloading: done
-  docs-configuration-parameters:
-    status: todo
-    comment: Phase 4 documents the options flow in the README.
-  docs-installation-parameters:
-    status: todo
-    comment: Phase 4 documents the host and port in the README.
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
   entity-unavailable: done
   integration-owner:
     status: todo
@@ -72,27 +61,15 @@ rules:
   diagnostics: done
   discovery-update-info: done
   discovery: done
-  docs-data-update:
-    status: todo
-    comment: Phase 4 documents the fast/slow refresh cadence in the README.
-  docs-examples:
-    status: todo
-    comment: Phase 4 writes the README examples.
-  docs-known-limitations:
-    status: todo
-    comment: Phase 4 writes the known limitations of the README.
-  docs-supported-devices:
-    status: todo
-    comment: Phase 4 lists the supported fans in the README.
-  docs-supported-functions:
-    status: todo
-    comment: Phase 4 writes the entity table of the README.
-  docs-troubleshooting:
-    status: todo
-    comment: Phase 4 writes the troubleshooting section of the README.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
   docs-use-cases:
-    status: todo
-    comment: Phase 4 writes the use cases of the README.
+    status: done
+    comment: Covered by the README's automation examples.
   dynamic-devices:
     status: exempt
     comment: One device per config entry; no devices are created or removed at runtime.
